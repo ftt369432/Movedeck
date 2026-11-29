@@ -1,0 +1,89 @@
+import type { ExerciseItem, ExtractedWorkoutPayload, SocialPlatform } from '../types/workout';
+
+export const PLATFORM_LABELS: Record<SocialPlatform, { label: string; badgeClass: string }> = {
+  instagram: { label: 'Instagram', badgeClass: 'bg-pink-500/15 text-pink-500 border-pink-500/30' },
+  tiktok: { label: 'TikTok', badgeClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30' },
+  facebook: { label: 'Facebook', badgeClass: 'bg-blue-500/15 text-blue-500 border-blue-500/30' },
+  youtube: { label: 'YouTube', badgeClass: 'bg-red-500/15 text-red-500 border-red-500/30' },
+  pinterest: { label: 'Pinterest', badgeClass: 'bg-rose-500/15 text-rose-500 border-rose-500/30' },
+  x: { label: 'X / Twitter', badgeClass: 'bg-slate-500/15 text-slate-400 border-slate-500/30' },
+  reddit: { label: 'Reddit', badgeClass: 'bg-orange-500/15 text-orange-500 border-orange-500/30' },
+  web: { label: 'Website', badgeClass: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' },
+};
+
+export async function fetchExtractedWorkout(rawUrl: string): Promise<ExtractedWorkoutPayload> {
+  const res = await fetch('/api/extract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: rawUrl }),
+  });
+  const json = await res.json();
+  if (!res.ok || !json.ok) {
+    throw new Error(json.error || 'Could not read that link. Double-check the URL and try again.');
+  }
+  return json.data as ExtractedWorkoutPayload;
+}
+
+/**
+ * Deterministic zero-API workout caption parser (e.g. "3x12 Goblet Squats", "45 sec Plank", "Push-ups 3 sets of 10").
+ */
+export function parseWorkoutCaptionOffline(rawText: string): ExerciseItem[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[-•*▪︎▫︎▪️\d+.)]+\s*/, '').trim())
+    .filter((l) => l.length > 2 && !l.startsWith('#'));
+
+  const items: ExerciseItem[] = [];
+
+  for (const line of lines) {
+    // Pattern 1: "3x12 Squats" or "4 x 10 Dumbbell Rows"
+    const setsXReps = line.match(/^(\d+)\s*[x×]\s*(\d+(?:-\d+)?(?:\s*(?:sec|s|min|reps|each|per side))?)\s+(.+)$/i);
+    if (setsXReps) {
+      items.push({ name: setsXReps[3].trim(), sets: setsXReps[1], reps: setsXReps[2].trim(), restSec: 45 });
+      continue;
+    }
+
+    // Pattern 2: "Squats - 3x12" or "Plank: 45 sec"
+    const nameFirst = line.match(/^(.+?)\s*[-–:|]\s*(\d+)\s*[x×]\s*(\d+(?:-\d+)?(?:\s*(?:sec|s|min|reps))?)$/i);
+    if (nameFirst) {
+      items.push({ name: nameFirst[1].trim(), sets: nameFirst[2], reps: nameFirst[3].trim(), restSec: 45 });
+      continue;
+    }
+
+    // Pattern 3: "45 sec Jumping Jacks"
+    const timed = line.match(/^(\d+\s*(?:sec|seconds|s|min|minutes))\s+(.+)$/i);
+    if (timed) {
+      items.push({ name: timed[2].trim(), sets: '3', reps: timed[1].trim(), restSec: 30 });
+      continue;
+    }
+
+    if (line.length <= 75) {
+      items.push({ name: line, sets: '3', reps: '12 reps', restSec: 45 });
+    }
+  }
+
+  return items;
+}
+
+/**
+ * Calls our secure server-side /api/parse-caption endpoint (uses server GEMINI_API_KEY — never exposed to browser),
+ * with automatic instant offline fallback.
+ */
+export async function parseWorkoutCaptionWithServerAi(rawText: string): Promise<ExerciseItem[]> {
+  try {
+    const res = await fetch('/api/parse-caption', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: rawText }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.ok && json.data?.usedAi && Array.isArray(json.data.exercises) && json.data.exercises.length) {
+        return json.data.exercises as ExerciseItem[];
+      }
+    }
+  } catch {
+    // Graceful fallback to offline parser
+  }
+  return parseWorkoutCaptionOffline(rawText);
+}

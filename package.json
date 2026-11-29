@@ -1,0 +1,37 @@
+{
+  "name": "movedeck",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MoveDeck — Pull exercises & workouts from Instagram, TikTok, YouTube, Facebook, or any website into auto-sorted workout plans synced to your phone calendar.",
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"vite\"",
+    "dev:web": "vite",
+    "server": "node --use-system-ca server/index.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "cap:sync": "npx cap sync",
+    "cap:ios": "npx cap open ios",
+    "cap:android": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@supabase/supabase-js": "^2.119.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zustand": "^5.0.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.5.0",
+    "concurrently": "^9.1.2",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

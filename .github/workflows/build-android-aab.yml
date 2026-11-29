@@ -1,0 +1,116 @@
+name: Build Signed Android AAB (Google Play)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: 'Google Play Package Name (leave default unless your Play Console app uses a different ID)'
+        required: false
+        default: 'com.movedeck.app'
+      version_code:
+        description: 'Android Version Code (increment each Play Console upload: 1, 2, 3...)'
+        required: false
+        default: '1'
+      version_name:
+        description: 'Version Name'
+        required: false
+        default: '1.0.0'
+
+jobs:
+  build-android-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout MoveDeck
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Configure Capacitor Android project
+        env:
+          APP_ID: ${{ github.event.inputs.app_id || 'com.movedeck.app' }}
+          VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
+          VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            let cfg = fs.readFileSync('capacitor.config.ts', 'utf8');
+            cfg = cfg.replace(/appId:\s*'[^']+'/, \"appId: '\" + process.env.APP_ID + \"'\");
+            fs.writeFileSync('capacitor.config.ts', cfg);
+          "
+          npx cap add android
+          npx cap sync android
+          sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+
+      - name: Build Android App Bundle (.aab)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Sign .aab for Google Play
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p release-out
+          cp android/app/build/outputs/bundle/release/app-release.aab release-out/movedeck-release.aab
+
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "Using saved GitHub Secret upload keystore..."
+            echo "$KEYSTORE_B64" | base64 --decode > release-out/upload-keystore.jks
+            PASS="${KEYSTORE_PASS}"
+            ALIAS="${KEY_ALIAS:-movedeck}"
+            KPASS="${KEY_PASS:-$PASS}"
+          else
+            echo "Generating fresh 2048-bit RSA Upload Keystore (download & keep safe for future updates!)..."
+            PASS="movedeck-upload-2026"
+            ALIAS="movedeck"
+            KPASS="$PASS"
+            keytool -genkeypair -v \
+              -keystore release-out/upload-keystore.jks \
+              -storepass "$PASS" \
+              -keypass "$KPASS" \
+              -alias "$ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=MoveDeck, OU=Mobile, O=Apex Consulting, L=Tustin, ST=CA, C=US"
+          fi
+
+          jarsigner -verbose \
+            -sigalg SHA256withRSA \
+            -digestalg SHA-256 \
+            -keystore release-out/upload-keystore.jks \
+            -storepass "$PASS" \
+            -keypass "$KPASS" \
+            release-out/movedeck-release.aab \
+            "$ALIAS"
+
+          jarsigner -verify -verbose release-out/movedeck-release.aab | tail -n 5
+
+      - name: Upload Signed AAB & Keystore Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: movedeck-signed-aab
+          path: |
+            release-out/movedeck-release.aab
+            release-out/upload-keystore.jks
+          retention-days: 30

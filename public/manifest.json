@@ -1,0 +1,27 @@
+{
+  "name": "MoveDeck — Workout Puller & Calendar",
+  "short_name": "MoveDeck",
+  "description": "Clip workouts from Instagram, TikTok, YouTube, Facebook, or websites and schedule them directly to your phone calendar.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0284C7",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
+}
