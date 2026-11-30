@@ -199,21 +199,42 @@ function extractExercisesFromJsonLd(html, baseUrl) {
 
 function extractExercisesFromHeadings(html) {
   const results = [];
-  const headingRe = /<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi;
+  const headingRe = /<(?:h[234]|li)[^>]*>([\s\S]*?)<\/(?:h[234]|li)>/gi;
   let m;
-  while ((m = headingRe.exec(html)) !== null && results.length < 12) {
+  while ((m = headingRe.exec(html)) !== null && results.length < 15) {
     const text = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, ''));
-    if (/^\d+[.)]\s+/.test(text) && text.length >= 6 && text.length <= 90) {
-      results.push({
-        name: text.replace(/^\d+[.)]\s+/, ''),
-        sets: '3',
-        reps: '12 reps',
-        restSec: 45,
-        photoUrl: '',
-      });
+    const looksNumbered = /^\d+[.)]\s+/.test(text);
+    const looksExercise =
+      /\b(squat|lunge|push[- ]?up|pull[- ]?up|plank|deadlift|row|press|curl|crunch|burpee|jumping jack|stretch|bridge|raise|dip|kick|march|walk|sets?|reps?|sec|min)\b/i.test(
+        text
+      );
+    if ((looksNumbered || looksExercise) && text.length >= 4 && text.length <= 95) {
+      const clean = text.replace(/^\d+[.)]\s*/, '').trim();
+      if (!results.some((r) => r.name.toLowerCase() === clean.toLowerCase())) {
+        results.push({
+          name: clean,
+          sets: '3',
+          reps: '12 reps',
+          restSec: 45,
+          photoUrl: '',
+        });
+      }
     }
   }
   return results;
+}
+
+async function fetchYouTubeDescription(urlStr) {
+  try {
+    const res = await fetchWithTimeout(urlStr);
+    if (!res.ok) return '';
+    const html = await res.text();
+    const m = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+    if (!m?.[1]) return '';
+    return JSON.parse(`"${m[1]}"`);
+  } catch {
+    return '';
+  }
 }
 
 async function fetchWithTimeout(url, options = {}) {
@@ -294,7 +315,32 @@ export async function extractWorkoutFromUrl(rawInput) {
       if (oembed.imageUrl) result.photos = [oembed.imageUrl];
       result.sourceSite = oembed.sourceSite || result.sourceSite;
       result.extractionMethod = 'oembed';
-      result.needsCaptionPaste = true;
+      if (platform === 'youtube') {
+        const ytDesc = await fetchYouTubeDescription(sourceUrl);
+        if (ytDesc) {
+          result.description = ytDesc.slice(0, 600);
+          const lines = ytDesc.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          for (const line of lines) {
+            const m = line.match(/^[-•*\d.)]*\s*(\d+)\s*[x×]\s*([^\s]+)\s+(.+)$/i);
+            if (m) {
+              result.exercises.push({ name: m[3].trim(), sets: m[1], reps: m[2].trim(), restSec: 45, photoUrl: '' });
+            } else if (
+              line.length >= 4 &&
+              line.length <= 75 &&
+              /\b(squat|lunge|push[- ]?up|pull[- ]?up|plank|deadlift|row|press|curl|crunch|burpee|stretch|bridge|raise|dip)\b/i.test(line)
+            ) {
+              result.exercises.push({
+                name: line.replace(/^[-•*\d.)]+\s*/, '').trim(),
+                sets: '3',
+                reps: '12 reps',
+                restSec: 45,
+                photoUrl: '',
+              });
+            }
+          }
+        }
+      }
+      result.needsCaptionPaste = result.exercises.length === 0;
       const minMatch = result.title.match(/(\d+)\s*(?:min|minute)/i);
       if (minMatch) result.durationMin = Number(minMatch[1]);
       return result;
