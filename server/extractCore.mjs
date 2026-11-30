@@ -5,7 +5,7 @@
 import { fetchSocialViaApify } from './apifySocial.mjs';
 import { parseWorkoutCaptionWithGemini } from './geminiCaption.mjs';
 
-const FETCH_TIMEOUT_MS = 9500;
+const FETCH_TIMEOUT_MS = 4500;
 
 export function extractUrlFromInput(rawInput = '') {
   const trimmed = String(rawInput).trim();
@@ -345,6 +345,39 @@ export async function extractWorkoutFromUrl(rawInput) {
       result.needsCaptionPaste = result.exercises.length === 0;
       const minMatch = result.title.match(/(\d+)\s*(?:min|minute)/i);
       if (minMatch) result.durationMin = Number(minMatch[1]);
+      return result;
+    }
+  }
+
+  const isSocialWall = platform === 'instagram' || platform === 'facebook' || platform === 'tiktok';
+  if (isSocialWall && process.env.APIFY_API_TOKEN) {
+    const apifyData = await fetchSocialViaApify(platform, sourceUrl);
+    if (apifyData) {
+      result.creator = apifyData.creator || result.creator;
+      if (apifyData.photos.length > 0) {
+        result.photos = apifyData.photos.slice(0, 12);
+        result.imageUrl = result.photos[0] || '';
+      }
+      if (apifyData.title) result.title = apifyData.title;
+      if (apifyData.caption) {
+        result.description = apifyData.caption.slice(0, 600);
+        result.extractionMethod = 'apify-social';
+        try {
+          const aiParsed = await Promise.race([
+            parseWorkoutCaptionWithGemini(apifyData.caption),
+            new Promise((resolve) => setTimeout(() => resolve({ usedAi: false, exercises: [] }), 2800)),
+          ]);
+          if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
+            result.exercises = aiParsed.exercises.map((ex, idx) => ({
+              ...ex,
+              photoUrl: result.photos[idx + 1] || '',
+            }));
+          }
+        } catch {
+          // Caption preserved in description
+        }
+      }
+      if (result.exercises.length === 0) result.needsCaptionPaste = true;
       return result;
     }
   }

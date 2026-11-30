@@ -3,7 +3,7 @@
  * Activates automatically when APIFY_API_TOKEN is set in server env (.env.local / Netlify).
  */
 
-const APIFY_TIMEOUT_MS = 22000;
+const APIFY_TIMEOUT_MS = 7500;
 
 function getActorConfig(platform, sourceUrl) {
   switch (platform) {
@@ -73,7 +73,7 @@ export async function fetchSocialViaApify(platform, sourceUrl) {
   try {
     const endpoint = `https://api.apify.com/v2/acts/${cfg.actor}/run-sync-get-dataset-items?token=${encodeURIComponent(
       token
-    )}&timeout=20`;
+    )}&timeout=6`;
 
     const res = await fetch(endpoint, {
       method: 'POST',
