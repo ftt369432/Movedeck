@@ -56,6 +56,7 @@ jobs:
           "
           npx cap add android
           npx cap sync android
+          sed -i "s/minSdkVersion = [0-9]*/minSdkVersion = 24/g" android/variables.gradle
           sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
           sed -i "s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
 
