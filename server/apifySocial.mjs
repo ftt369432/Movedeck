@@ -104,7 +104,20 @@ export async function checkApifySocialRun(runId) {
   const item = Array.isArray(items) ? items[0] : null;
   if (!item || typeof item !== 'object') return { done: true, item: null };
 
-  const caption = pickFirstString(item.caption, item.text, item.description, item.title, item.message);
+  const baseCaption = pickFirstString(item.caption, item.text, item.description, item.title, item.message);
+  const owner = (item.ownerUsername || '').toLowerCase();
+  const creatorComments = [];
+  if (Array.isArray(item.latestComments)) {
+    for (const c of item.latestComments) {
+      const cUser = (c?.ownerUsername || '').toLowerCase();
+      if (c?.text && (!owner || cUser === owner)) {
+        creatorComments.push(c.text.trim());
+      }
+    }
+  }
+  const caption = creatorComments.length
+    ? `${baseCaption}\n\nCreator Tips:\n${creatorComments.slice(0, 3).join('\n')}`
+    : baseCaption;
   const creator = pickFirstString(
     item.ownerUsername ? `@${item.ownerUsername}` : '',
     item.authorMeta?.name,
