@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Clock, Dumbbell, ExternalLink, Heart, Images } from 'lucide-react';
 import type { Workout } from '../types/workout';
-import { PLATFORM_LABELS } from '../services/workoutParser';
+import { PLATFORM_LABELS, resolveDisplayImageUrl } from '../services/workoutParser';
 import { getWorkoutCategoryMeta } from '../services/workoutCategorizer';
 
 interface WorkoutCardProps {
@@ -12,6 +13,8 @@ interface WorkoutCardProps {
 export function WorkoutCard({ workout, onOpen, onToggleFavorite }: WorkoutCardProps) {
   const plat = PLATFORM_LABELS[workout.platform];
   const cat = getWorkoutCategoryMeta(workout.category);
+  const [imgFailed, setImgFailed] = useState(false);
+  const displayImg = !imgFailed ? resolveDisplayImageUrl(workout.imageUrl) : undefined;
 
   return (
     <article
@@ -19,10 +22,11 @@ export function WorkoutCard({ workout, onOpen, onToggleFavorite }: WorkoutCardPr
       className="sculpted-card rounded-3xl overflow-hidden cursor-pointer flex flex-col group"
     >
       <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-slate-800/30">
-        {workout.imageUrl ? (
+        {displayImg ? (
           <img
-            src={workout.imageUrl}
+            src={displayImg}
             alt={workout.title}
+            onError={() => setImgFailed(true)}
             className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
             loading="lazy"
           />

@@ -20,6 +20,16 @@ function apiUrl(path: string): string {
   return isLocalDev || isRemoteWeb ? path : `${CLOUD_API_ORIGIN}${path}`;
 }
 
+const PROXY_CDN_RE = /^https?:\/\/[^/]*(fbcdn\.net|cdninstagram\.com|tiktokcdn\.com|muscdn\.com)/i;
+
+export function resolveDisplayImageUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  if (PROXY_CDN_RE.test(url)) {
+    return apiUrl(`/api/image-proxy?url=${encodeURIComponent(url)}`);
+  }
+  return url;
+}
+
 export async function fetchExtractedWorkout(rawUrl: string): Promise<ExtractedWorkoutPayload> {
   const res = await fetch(apiUrl('/api/extract'), {
     method: 'POST',

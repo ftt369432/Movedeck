@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { WeekdayKey, Workout } from '../types/workout';
-import { PLATFORM_LABELS, polishWorkoutWithServerAi } from '../services/workoutParser';
+import { PLATFORM_LABELS, polishWorkoutWithServerAi, resolveDisplayImageUrl } from '../services/workoutParser';
 import {
   autoDetectDifficulty,
   autoDetectEquipment,
@@ -46,6 +46,8 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
   const [notes, setNotes] = useState(workout.notes || '');
   const [polishing, setPolishing] = useState(false);
   const [polishMsg, setPolishMsg] = useState('');
+  const [imgFailed, setImgFailed] = useState(false);
+  const displayImg = !imgFailed ? resolveDisplayImageUrl(workout.imageUrl) : undefined;
 
   const handlePolishWithAi = async () => {
     const sourceText = [workout.title, workout.description].filter(Boolean).join('\n\n');
@@ -161,8 +163,13 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
       <section className="sculpted-tray rounded-3xl overflow-hidden">
         <div className="grid grid-cols-1 md:grid-cols-5">
           <div className="md:col-span-2 bg-slate-900 min-h-[220px]">
-            {workout.imageUrl ? (
-              <img src={workout.imageUrl} alt={workout.title} className="w-full h-full object-cover max-h-80" />
+            {displayImg ? (
+              <img
+                src={displayImg}
+                alt={workout.title}
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-cover max-h-80"
+              />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-sky-900 to-emerald-900 text-white py-10">
                 <span className="text-6xl mb-2">{cat.emoji}</span>
