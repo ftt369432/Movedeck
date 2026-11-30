@@ -100,7 +100,9 @@ export function parseWorkoutCaptionOffline(rawText: string): ExerciseItem[] {
       continue;
     }
 
-    if (line.length <= 75) {
+    // Only treat short lines as exercises if they look like a movement (not narrative prose sentences)
+    const looksLikeProse = /[.!?]$/.test(line) && !/\b(squat|press|push|pull|curl|row|plank|lunge|deadlift|raise|fly|dip|crunch|burpee|swing|jump|stretch|sprint|bridge|kick|twist|hold|clean|snatch|kettlebell|dumbbell|barbell)\b/i.test(line);
+    if (!looksLikeProse && line.length <= 60 && line.split(/\s+/).length <= 7) {
       items.push({ name: line, sets: '3', reps: '12 reps', restSec: 45 });
     }
   }

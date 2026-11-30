@@ -47,7 +47,10 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
   const [polishing, setPolishing] = useState(false);
   const [polishMsg, setPolishMsg] = useState('');
   const [imgFailed, setImgFailed] = useState(false);
-  const displayImg = !imgFailed ? resolveDisplayImageUrl(workout.imageUrl) : undefined;
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const fallbackPhoto = workout.photos?.find((p) => p && p !== workout.imageUrl);
+  const rawHero = !imgFailed ? workout.imageUrl : !fallbackFailed ? fallbackPhoto : undefined;
+  const displayImg = resolveDisplayImageUrl(rawHero);
 
   const handlePolishWithAi = async () => {
     const sourceText = [workout.title, workout.description].filter(Boolean).join('\n\n');
@@ -167,7 +170,10 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
               <img
                 src={displayImg}
                 alt={workout.title}
-                onError={() => setImgFailed(true)}
+                onError={() => {
+                  if (!imgFailed) setImgFailed(true);
+                  else setFallbackFailed(true);
+                }}
                 className="w-full h-full object-cover max-h-80"
               />
             ) : (
