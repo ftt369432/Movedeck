@@ -2,6 +2,8 @@
  * MoveDeck Live Exercise, Multi-Photo & Social Workout Extractor
  * Zero external npm dependencies — runs on Node 20+ (local server & Netlify Functions).
  */
+import { fetchSocialViaApify } from './apifySocial.mjs';
+import { parseWorkoutCaptionWithGemini } from './geminiCaption.mjs';
 
 const FETCH_TIMEOUT_MS = 9500;
 
@@ -396,6 +398,34 @@ export async function extractWorkoutFromUrl(rawInput) {
     result.title = result.creator && result.creator !== urlHost
       ? `Workout from ${result.creator} (${label})`
       : `Saved Workout from ${label}`;
+  }
+
+  if (result.exercises.length === 0) {
+    // Tier 2: Apify Residential Proxy + Social Actors (Instagram, TikTok, Facebook, YouTube)
+    const apifyData = await fetchSocialViaApify(platform, sourceUrl);
+    if (apifyData) {
+      result.creator = apifyData.creator || result.creator;
+      if (apifyData.photos.length > 0) {
+        result.photos = [...new Set([...apifyData.photos, ...result.photos])].slice(0, 12);
+        result.imageUrl = result.photos[0] || result.imageUrl;
+      }
+      if (apifyData.title) result.title = apifyData.title;
+      if (apifyData.caption) {
+        result.description = apifyData.caption.slice(0, 600);
+        result.extractionMethod = 'apify-social';
+        try {
+          const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption);
+          if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
+            result.exercises = aiParsed.exercises.map((ex, idx) => ({
+              ...ex,
+              photoUrl: result.photos[idx + 1] || '',
+            }));
+          }
+        } catch {
+          // Caption still preserved in result.description
+        }
+      }
+    }
   }
 
   if (result.exercises.length === 0) {

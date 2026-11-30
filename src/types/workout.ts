@@ -70,7 +70,7 @@ export interface ExtractedWorkoutPayload {
   sourceSite: string;
   durationMin: number;
   exercises: ExerciseItem[];
-  extractionMethod: 'oembed' | 'structured' | 'opengraph' | 'fallback';
+  extractionMethod: 'oembed' | 'structured' | 'opengraph' | 'apify-social' | 'fallback';
   needsCaptionPaste: boolean;
 }
 
