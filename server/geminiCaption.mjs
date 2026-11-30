@@ -26,38 +26,52 @@ export async function parseWorkoutCaptionWithGemini(rawText) {
     return { usedAi: false, exercises: [] };
   }
 
-  const prompt = `Extract exercises from this workout caption. Return ONLY valid JSON object: { "exercises": [ { "name": string, "sets": string, "reps": string, "restSec": number } ] }. No markdown code fences.\n\nCAPTION:\n${String(rawText).slice(0, 8000)}`;
+  const prompt = `You are a fitness routine formatter. Given a social media workout caption, extract and clean every field from top to bottom.
+Return ONLY a valid JSON object with keys:
+- "title": a clean, concise workout name (3-7 words, NO clickbait hooks like "FOLLOW IF..." or hashtags, e.g. "360 Kettlebell Squat")
+- "summary": a clean 1-2 sentence description of what the workout trains (no hashtags)
+- "durationMin": estimated workout minutes as a number (e.g. 20)
+- "exercises": array of { "name": string, "sets": string, "reps": string, "restSec": number } (extract every exercise mentioned, even if it's a single-movement routine like "50 reps a day" -> sets: "1", reps: "50 reps")
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
+CAPTION:
+${String(rawText).slice(0, 8000)}`;
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json' },
-    }),
-  });
+  for (const model of ['gemini-3.8-flash', 'gemini-2.5-flash']) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+      });
+      if (!res.ok) continue;
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`Gemini API ${res.status}: ${errText.slice(0, 140)}`);
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(text);
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.exercises) ? parsed.exercises : [];
+
+      return {
+        usedAi: true,
+        title: typeof parsed.title === 'string' ? parsed.title.trim() : undefined,
+        summary: typeof parsed.summary === 'string' ? parsed.summary.trim() : undefined,
+        durationMin: typeof parsed.durationMin === 'number' && parsed.durationMin > 0 ? parsed.durationMin : undefined,
+        exercises: list.map((e) => ({
+          name: String(e?.name || 'Exercise'),
+          sets: String(e?.sets || '3'),
+          reps: String(e?.reps || '12 reps'),
+          restSec: Number(e?.restSec || 45),
+        })),
+      };
+    } catch {
+      // try fallback model
+    }
   }
 
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const parsed = JSON.parse(text);
-  const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.exercises) ? parsed.exercises : [];
-
-  return {
-    usedAi: true,
-    exercises: list.map((e) => ({
-      name: String(e?.name || 'Exercise'),
-      sets: String(e?.sets || '3'),
-      reps: String(e?.reps || '12 reps'),
-      restSec: Number(e?.restSec || 45),
-    })),
-  };
+  return { usedAi: false, exercises: [] };
 }

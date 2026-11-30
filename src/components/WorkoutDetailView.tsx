@@ -7,13 +7,20 @@ import {
   Dumbbell,
   ExternalLink,
   Heart,
+  Loader2,
   Play,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { WeekdayKey, Workout } from '../types/workout';
-import { PLATFORM_LABELS } from '../services/workoutParser';
-import { getWorkoutCategoryMeta } from '../services/workoutCategorizer';
+import { PLATFORM_LABELS, polishWorkoutWithServerAi } from '../services/workoutParser';
+import {
+  autoDetectDifficulty,
+  autoDetectEquipment,
+  autoDetectWorkoutCategory,
+  getWorkoutCategoryMeta,
+} from '../services/workoutCategorizer';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 
 interface WorkoutDetailViewProps {
@@ -37,6 +44,43 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
   const [timerSec, setTimerSec] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [notes, setNotes] = useState(workout.notes || '');
+  const [polishing, setPolishing] = useState(false);
+  const [polishMsg, setPolishMsg] = useState('');
+
+  const handlePolishWithAi = async () => {
+    const sourceText = [workout.title, workout.description].filter(Boolean).join('\n\n');
+    if (!sourceText.trim()) return;
+    setPolishing(true);
+    setPolishMsg('');
+    try {
+      const result = await polishWorkoutWithServerAi(sourceText);
+      if (result) {
+        const nextTitle = result.title || workout.title;
+        const nextDesc = result.summary || workout.description;
+        const nextExercises = result.exercises.length ? result.exercises : workout.exercises;
+        const combined = `${nextTitle} ${nextDesc} ${nextExercises.map((e) => e.name).join(' ')}`;
+        updateWorkout(workout.id, {
+          title: nextTitle,
+          description: nextDesc,
+          durationMin: result.durationMin || workout.durationMin,
+          exercises: nextExercises,
+          category: autoDetectWorkoutCategory({
+            title: nextTitle,
+            description: nextDesc,
+            exercises: nextExercises.map((e) => e.name),
+          }),
+          equipment: autoDetectEquipment(combined),
+          difficulty: autoDetectDifficulty(combined),
+        });
+        setPolishMsg('Polished!');
+      } else {
+        setPolishMsg('AI unavailable');
+      }
+    } finally {
+      setPolishing(false);
+      setTimeout(() => setPolishMsg(''), 2500);
+    }
+  };
 
   useEffect(() => {
     if (!timerRunning || timerSec <= 0) return;
@@ -82,6 +126,15 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
         </button>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePolishWithAi}
+            disabled={polishing}
+            className="btn-steel-shimmer px-4 py-2.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            {polishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {polishing ? 'Polishing...' : polishMsg || 'Polish With AI'}
+          </button>
           <button
             type="button"
             onClick={() => toggleFavorite(workout.id)}

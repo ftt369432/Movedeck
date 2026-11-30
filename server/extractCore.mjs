@@ -441,11 +441,16 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
       result.extractionMethod = 'apify-social';
       try {
         const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption);
-        if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
-          result.exercises = aiParsed.exercises.map((ex, idx) => ({
-            ...ex,
-            photoUrl: result.photos[idx + 1] || '',
-          }));
+        if (aiParsed.usedAi) {
+          if (aiParsed.title) result.title = aiParsed.title;
+          if (aiParsed.summary) result.description = aiParsed.summary;
+          if (aiParsed.durationMin) result.durationMin = aiParsed.durationMin;
+          if (aiParsed.exercises.length > 0) {
+            result.exercises = aiParsed.exercises.map((ex, idx) => ({
+              ...ex,
+              photoUrl: result.photos[idx + 1] || '',
+            }));
+          }
         }
       } catch {
         // Fallback: extract any "X reps" or named movement lines deterministically

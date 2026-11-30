@@ -98,11 +98,19 @@ export function parseWorkoutCaptionOffline(rawText: string): ExerciseItem[] {
   return items;
 }
 
+export interface PolishedWorkoutResult {
+  title?: string;
+  summary?: string;
+  durationMin?: number;
+  exercises: ExerciseItem[];
+  usedAi: boolean;
+}
+
 /**
  * Calls our secure server-side /api/parse-caption endpoint (uses server GEMINI_API_KEY — never exposed to browser),
- * with automatic instant offline fallback.
+ * returning full top-to-bottom structured fields (title, summary, durationMin, exercises).
  */
-export async function parseWorkoutCaptionWithServerAi(rawText: string): Promise<ExerciseItem[]> {
+export async function polishWorkoutWithServerAi(rawText: string): Promise<PolishedWorkoutResult | null> {
   try {
     const res = await fetch(apiUrl('/api/parse-caption'), {
       method: 'POST',
@@ -111,12 +119,30 @@ export async function parseWorkoutCaptionWithServerAi(rawText: string): Promise<
     });
     if (res.ok) {
       const json = await res.json();
-      if (json.ok && json.data?.usedAi && Array.isArray(json.data.exercises) && json.data.exercises.length) {
-        return json.data.exercises as ExerciseItem[];
+      if (json.ok && json.data?.usedAi) {
+        return {
+          title: typeof json.data.title === 'string' && json.data.title.trim() ? json.data.title.trim() : undefined,
+          summary: typeof json.data.summary === 'string' && json.data.summary.trim() ? json.data.summary.trim() : undefined,
+          durationMin: typeof json.data.durationMin === 'number' && json.data.durationMin > 0 ? json.data.durationMin : undefined,
+          exercises: Array.isArray(json.data.exercises) ? (json.data.exercises as ExerciseItem[]) : [],
+          usedAi: true,
+        };
       }
     }
   } catch {
-    // Graceful fallback to offline parser
+    // Graceful fallback
+  }
+  return null;
+}
+
+/**
+ * Calls our secure server-side /api/parse-caption endpoint (uses server GEMINI_API_KEY — never exposed to browser),
+ * with automatic instant offline fallback.
+ */
+export async function parseWorkoutCaptionWithServerAi(rawText: string): Promise<ExerciseItem[]> {
+  const polished = await polishWorkoutWithServerAi(rawText);
+  if (polished && polished.exercises.length) {
+    return polished.exercises;
   }
   return parseWorkoutCaptionOffline(rawText);
 }
