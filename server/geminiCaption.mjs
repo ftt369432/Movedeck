@@ -28,7 +28,7 @@ export async function parseWorkoutCaptionWithGemini(rawText) {
 
   const prompt = `Extract exercises from this workout caption. Return ONLY valid JSON object: { "exercises": [ { "name": string, "sets": string, "reps": string, "restSec": number } ] }. No markdown code fences.\n\nCAPTION:\n${String(rawText).slice(0, 8000)}`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
 
