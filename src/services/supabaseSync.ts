@@ -27,6 +27,55 @@ export async function getCurrentUser(): Promise<User | null> {
   return data.user ?? null;
 }
 
+export async function getAccessToken(): Promise<string | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<User | null> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Cloud sync is not configured yet.');
+  const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
+  return data.user ?? null;
+}
+
+export async function signUpWithPassword(email: string, password: string): Promise<User | null> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Cloud sync is not configured yet.');
+  const { data, error } = await sb.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { emailRedirectTo: window.location.origin },
+  });
+  if (error) throw error;
+  return data.user ?? null;
+}
+
+export interface ServerEntitlement {
+  ok: boolean;
+  enforced: boolean;
+  isPro: boolean;
+  accessTier: 'free' | 'pro' | 'vip' | 'admin';
+  pullsUsed: number;
+  freeLimit: number;
+}
+
+export async function fetchServerEntitlement(endpointUrl: string): Promise<ServerEntitlement | null> {
+  try {
+    const token = await getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(endpointUrl, { headers });
+    if (!res.ok) return null;
+    return (await res.json()) as ServerEntitlement;
+  } catch {
+    return null;
+  }
+}
+
 export async function sendMagicLink(email: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Cloud sync is not configured yet.');

@@ -1,18 +1,21 @@
+import { useState } from 'react';
 import { Check, Crown, Sparkles, X } from 'lucide-react';
 import { PLAN_CONFIG } from '../config/plans';
 
 interface ProUpgradeModalProps {
   reason?: string;
   onClose: () => void;
-  onUnlockPreview: () => void;
+  onUnlockPreview?: () => void;
 }
 
-export function ProUpgradeModal({ reason, onClose, onUnlockPreview }: ProUpgradeModalProps) {
+export function ProUpgradeModal({ reason, onClose }: ProUpgradeModalProps) {
+  const [notice, setNotice] = useState('');
+
   const handleCheckout = (url: string) => {
     if (url) {
       window.open(url, '_blank', 'noopener,noreferrer');
     } else {
-      onUnlockPreview();
+      setNotice('Stripe checkout is being finalized. VIP members: sign in under Settings with your approved email for full access.');
     }
   };
 
@@ -77,6 +80,12 @@ export function ProUpgradeModal({ reason, onClose, onUnlockPreview }: ProUpgrade
             <div className="text-xl font-extrabold mt-1">{PLAN_CONFIG.monthlyPrice}</div>
           </button>
         </div>
+
+        {notice && (
+          <p className="mt-4 text-center text-xs font-semibold text-amber-500 bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5">
+            {notice}
+          </p>
+        )}
 
         <p className="mt-4 text-center text-xs flex items-center justify-center gap-1" style={{ color: 'var(--text-secondary)' }}>
           <Sparkles className="w-3.5 h-3.5" />

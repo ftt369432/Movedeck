@@ -1,4 +1,12 @@
 import type { ExerciseItem, ExtractedWorkoutPayload, SocialPlatform } from '../types/workout';
+import { getAccessToken } from './supabaseSync';
+
+async function authJsonHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
 
 export const PLATFORM_LABELS: Record<SocialPlatform, { label: string; badgeClass: string }> = {
   instagram: { label: 'Instagram', badgeClass: 'bg-pink-500/15 text-pink-500 border-pink-500/30' },
@@ -33,7 +41,7 @@ export function resolveDisplayImageUrl(url?: string): string | undefined {
 export async function fetchExtractedWorkout(rawUrl: string): Promise<ExtractedWorkoutPayload> {
   const res = await fetch(apiUrl('/api/extract'), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await authJsonHeaders(),
     body: JSON.stringify({ url: rawUrl }),
   });
   const text = await res.text();
@@ -54,7 +62,7 @@ export async function fetchExtractedWorkout(rawUrl: string): Promise<ExtractedWo
     await new Promise((r) => setTimeout(r, 2000));
     const pollRes = await fetch(apiUrl('/api/extract-status'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authJsonHeaders(),
       body: JSON.stringify({ runId, baseResult: initial }),
     });
     if (pollRes.ok) {
@@ -129,7 +137,7 @@ export async function polishWorkoutWithServerAi(rawText: string): Promise<Polish
   try {
     const res = await fetch(apiUrl('/api/parse-caption'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authJsonHeaders(),
       body: JSON.stringify({ text: rawText }),
     });
     if (res.ok) {

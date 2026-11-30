@@ -1,4 +1,5 @@
 import { extractWorkoutFromUrl } from '../../server/extractCore.mjs';
+import { verifyRequestEntitlement } from '../../server/authGuard.mjs';
 
 export default async (req) => {
   if (req.method === 'OPTIONS') {
@@ -7,7 +8,18 @@ export default async (req) => {
       headers: {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      },
+    });
+  }
+
+  const ent = await verifyRequestEntitlement(req, { consumePull: true });
+  if (!ent.ok) {
+    return new Response(JSON.stringify(ent), {
+      status: ent.status || 401,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
       },
     });
   }
