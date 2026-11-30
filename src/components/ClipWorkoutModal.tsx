@@ -67,6 +67,9 @@ export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', onClose
       setSelectedPhotos(data.photos.slice(0, 6));
       setExercises(data.exercises);
       setExercisesRawText(data.exercises.map((e) => `${e.sets}x${e.reps} ${e.name}`).join('\n'));
+      if (data.description && !captionPaste) {
+        setCaptionPaste(data.description);
+      }
 
       const combined = `${data.title} ${data.description} ${data.exercises.map((e) => e.name).join(' ')}`;
       setCategory(autoDetectWorkoutCategory({ title: data.title, description: data.description, exercises: data.exercises.map((e) => e.name) }));

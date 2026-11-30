@@ -448,7 +448,21 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
           }));
         }
       } catch {
-        // Caption preserved in description
+        // Fallback: extract any "X reps" or named movement lines deterministically
+      }
+      if (result.exercises.length === 0) {
+        const lines = apifyData.caption.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const repsLine = lines.find((l) => /\b\d+\s*(reps?|sets?|sec|min)\b/i.test(l));
+        const moveLine = lines.find((l) => /^the\s+[a-z0-9 ]{3,35}[!.]?$/i.test(l) || /\b(squat|lunge|press|row|plank|deadlift|curl|push-?up|swing|burpee)\b/i.test(l));
+        if (moveLine) {
+          result.exercises.push({
+            name: moveLine.replace(/^the\s+/i, '').replace(/[!.]$/, '').trim(),
+            sets: '1',
+            reps: repsLine || '12 reps',
+            restSec: 45,
+            photoUrl: result.photos[0] || '',
+          });
+        }
       }
     }
   }
