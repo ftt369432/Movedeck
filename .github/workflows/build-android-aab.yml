@@ -8,7 +8,7 @@ on:
       app_id:
         description: 'Google Play Package Name (leave default unless your Play Console app uses a different ID)'
         required: false
-        default: 'com.ftt369432.movedeck'
+        default: 'com.movedeck.app'
       version_code:
         description: 'Android Version Code (increment each Play Console upload: 1, 2, 3...)'
         required: false
@@ -44,7 +44,7 @@ jobs:
 
       - name: Configure Capacitor Android project
         env:
-          APP_ID: ${{ github.event.inputs.app_id || 'com.ftt369432.movedeck' }}
+          APP_ID: ${{ github.event.inputs.app_id || 'com.movedeck.app' }}
           VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
           VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
         run: |
