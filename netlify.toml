@@ -9,6 +9,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/extract-status"
+  to = "/.netlify/functions/extract-status"
+  status = 200
+
+[[redirects]]
   from = "/api/parse-caption"
   to = "/.netlify/functions/parse-caption"
   status = 200

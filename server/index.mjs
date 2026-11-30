@@ -1,7 +1,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extractWorkoutFromUrl } from './extractCore.mjs';
+import { extractWorkoutFromUrl, finalizeWorkoutApifyRun } from './extractCore.mjs';
 import { loadLocalEnv, parseWorkoutCaptionWithGemini } from './geminiCaption.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,6 +71,17 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { ok: true, data });
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Extraction failed' });
+    }
+    return;
+  }
+
+  if (reqUrl.pathname === '/api/extract-status' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const out = await finalizeWorkoutApifyRun(body.runId, body.baseResult || {});
+      sendJson(res, 200, { ok: true, ...out });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : 'Status check failed' });
     }
     return;
   }

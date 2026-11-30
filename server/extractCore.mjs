@@ -2,7 +2,7 @@
  * MoveDeck Live Exercise, Multi-Photo & Social Workout Extractor
  * Zero external npm dependencies — runs on Node 20+ (local server & Netlify Functions).
  */
-import { fetchSocialViaApify } from './apifySocial.mjs';
+import { checkApifySocialRun, startApifySocialRun } from './apifySocial.mjs';
 import { parseWorkoutCaptionWithGemini } from './geminiCaption.mjs';
 
 const FETCH_TIMEOUT_MS = 4500;
@@ -351,34 +351,18 @@ export async function extractWorkoutFromUrl(rawInput) {
 
   const isSocialWall = platform === 'instagram' || platform === 'facebook' || platform === 'tiktok';
   if (isSocialWall && process.env.APIFY_API_TOKEN) {
-    const apifyData = await fetchSocialViaApify(platform, sourceUrl);
-    if (apifyData) {
-      result.creator = apifyData.creator || result.creator;
-      if (apifyData.photos.length > 0) {
-        result.photos = apifyData.photos.slice(0, 12);
-        result.imageUrl = result.photos[0] || '';
+    try {
+      const runId = await startApifySocialRun(platform, sourceUrl);
+      if (runId) {
+        return {
+          ...result,
+          pendingRunId: runId,
+          extractionMethod: 'apify-social',
+          needsCaptionPaste: true,
+        };
       }
-      if (apifyData.title) result.title = apifyData.title;
-      if (apifyData.caption) {
-        result.description = apifyData.caption.slice(0, 600);
-        result.extractionMethod = 'apify-social';
-        try {
-          const aiParsed = await Promise.race([
-            parseWorkoutCaptionWithGemini(apifyData.caption),
-            new Promise((resolve) => setTimeout(() => resolve({ usedAi: false, exercises: [] }), 2800)),
-          ]);
-          if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
-            result.exercises = aiParsed.exercises.map((ex, idx) => ({
-              ...ex,
-              photoUrl: result.photos[idx + 1] || '',
-            }));
-          }
-        } catch {
-          // Caption preserved in description
-        }
-      }
-      if (result.exercises.length === 0) result.needsCaptionPaste = true;
-      return result;
+    } catch {
+      // Fall through to standard metadata fetch
     }
   }
 
@@ -434,36 +418,41 @@ export async function extractWorkoutFromUrl(rawInput) {
   }
 
   if (result.exercises.length === 0) {
-    // Tier 2: Apify Residential Proxy + Social Actors (Instagram, TikTok, Facebook, YouTube)
-    const apifyData = await fetchSocialViaApify(platform, sourceUrl);
-    if (apifyData) {
-      result.creator = apifyData.creator || result.creator;
-      if (apifyData.photos.length > 0) {
-        result.photos = [...new Set([...apifyData.photos, ...result.photos])].slice(0, 12);
-        result.imageUrl = result.photos[0] || result.imageUrl;
-      }
-      if (apifyData.title) result.title = apifyData.title;
-      if (apifyData.caption) {
-        result.description = apifyData.caption.slice(0, 600);
-        result.extractionMethod = 'apify-social';
-        try {
-          const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption);
-          if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
-            result.exercises = aiParsed.exercises.map((ex, idx) => ({
-              ...ex,
-              photoUrl: result.photos[idx + 1] || '',
-            }));
-          }
-        } catch {
-          // Caption still preserved in result.description
-        }
-      }
-    }
-  }
-
-  if (result.exercises.length === 0) {
     result.needsCaptionPaste = true;
   }
 
   return result;
+}
+
+export async function finalizeWorkoutApifyRun(runId, baseResult) {
+  const status = await checkApifySocialRun(runId);
+  if (!status.done) return { done: false };
+  const apifyData = status.item;
+  const result = { ...baseResult };
+  if (apifyData) {
+    result.creator = apifyData.creator || result.creator;
+    if (apifyData.photos?.length > 0) {
+      result.photos = [...new Set([...apifyData.photos, ...(result.photos || [])])].slice(0, 12);
+      result.imageUrl = result.photos[0] || result.imageUrl;
+    }
+    if (apifyData.title) result.title = apifyData.title;
+    if (apifyData.caption) {
+      result.description = apifyData.caption.slice(0, 600);
+      result.extractionMethod = 'apify-social';
+      try {
+        const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption);
+        if (aiParsed.usedAi && aiParsed.exercises.length > 0) {
+          result.exercises = aiParsed.exercises.map((ex, idx) => ({
+            ...ex,
+            photoUrl: result.photos[idx + 1] || '',
+          }));
+        }
+      } catch {
+        // Caption preserved in description
+      }
+    }
+  }
+  result.needsCaptionPaste = (result.exercises || []).length === 0;
+  delete result.pendingRunId;
+  return { done: true, data: result };
 }

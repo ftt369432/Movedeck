@@ -1,9 +1,7 @@
 /**
- * Apify Social Proxy & Actor Extractor (Instagram, TikTok, Facebook, YouTube)
- * Activates automatically when APIFY_API_TOKEN is set in server env (.env.local / Netlify).
+ * Apify Async Social Actor Runner (Instagram, TikTok, Facebook, YouTube)
+ * Starts runs in ~300ms and polls in ~200ms — never hits Netlify's 10s serverless timeout.
  */
-
-const APIFY_TIMEOUT_MS = 7500;
 
 function getActorConfig(platform, sourceUrl) {
   switch (platform) {
@@ -60,60 +58,71 @@ function collectImages(item) {
   return urls.slice(0, 12);
 }
 
-export async function fetchSocialViaApify(platform, sourceUrl) {
+export async function startApifySocialRun(platform, sourceUrl) {
   const token = (process.env.APIFY_API_TOKEN || '').trim();
   if (!token) return null;
 
   const cfg = getActorConfig(platform, sourceUrl);
   if (!cfg) return null;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), APIFY_TIMEOUT_MS);
+  const endpoint = `https://api.apify.com/v2/acts/${cfg.actor}/runs?token=${encodeURIComponent(token)}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cfg.input),
+  });
+  if (!res.ok) return null;
+  const json = await res.json();
+  return json?.data?.id || null;
+}
 
-  try {
-    const endpoint = `https://api.apify.com/v2/acts/${cfg.actor}/run-sync-get-dataset-items?token=${encodeURIComponent(
-      token
-    )}&timeout=6`;
+export async function checkApifySocialRun(runId) {
+  const token = (process.env.APIFY_API_TOKEN || '').trim();
+  if (!token || !runId) return { done: true, item: null };
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cfg.input),
-      signal: controller.signal,
-    });
+  const runRes = await fetch(
+    `https://api.apify.com/v2/actor-runs/${encodeURIComponent(runId)}?token=${encodeURIComponent(token)}`
+  );
+  if (!runRes.ok) return { done: true, item: null };
 
-    if (!res.ok) return null;
-    const items = await res.json();
-    const item = Array.isArray(items) ? items[0] : null;
-    if (!item || typeof item !== 'object') return null;
+  const runJson = await runRes.json();
+  const status = runJson?.data?.status;
+  const datasetId = runJson?.data?.defaultDatasetId;
 
-    const caption = pickFirstString(
-      item.caption,
-      item.text,
-      item.description,
-      item.title,
-      item.message
-    );
-    const creator = pickFirstString(
-      item.ownerUsername ? `@${item.ownerUsername}` : '',
-      item.authorMeta?.name,
-      item.authorMeta?.nickName,
-      item.channelName,
-      item.pageName,
-      item.user?.name
-    );
-    const photos = collectImages(item);
+  if (status === 'READY' || status === 'RUNNING') {
+    return { done: false };
+  }
+  if (status !== 'SUCCEEDED' || !datasetId) {
+    return { done: true, item: null };
+  }
 
-    return {
+  const itemsRes = await fetch(
+    `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?token=${encodeURIComponent(token)}&limit=1`
+  );
+  if (!itemsRes.ok) return { done: true, item: null };
+  const items = await itemsRes.json();
+  const item = Array.isArray(items) ? items[0] : null;
+  if (!item || typeof item !== 'object') return { done: true, item: null };
+
+  const caption = pickFirstString(item.caption, item.text, item.description, item.title, item.message);
+  const creator = pickFirstString(
+    item.ownerUsername ? `@${item.ownerUsername}` : '',
+    item.authorMeta?.name,
+    item.authorMeta?.nickName,
+    item.channelName,
+    item.pageName,
+    item.user?.name
+  );
+  const photos = collectImages(item);
+
+  return {
+    done: true,
+    item: {
       caption,
       title: pickFirstString(item.title, caption.split(/\r?\n/)[0]?.slice(0, 80)),
       creator,
       photos,
       imageUrl: photos[0] || '',
-    };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+    },
+  };
 }
