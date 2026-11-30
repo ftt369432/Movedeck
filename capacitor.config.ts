@@ -1,5 +1,5 @@
 const config = {
-  appId: 'com.movedeck.app',
+  appId: 'com.ftt369432.movedeck',
   appName: 'MoveDeck',
   webDir: 'dist',
   server: {
