@@ -424,6 +424,34 @@ export async function extractWorkoutFromUrl(rawInput) {
   return result;
 }
 
+function fallbackParseWorkoutExercises(caption = '', photos = []) {
+  const normalized = String(caption)
+    .replace(/([1-9]\uFE0F?\u20E3)/g, '\n$1 ')
+    .replace(/\s+[✅•▪︎▫︎▪️]\s+/g, '\n');
+  const lines = normalized.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const exercises = [];
+  const MOVE_RE = /\b(squat|lunge|press|row|plank|deadlift|curl|push-?up|pull-?up|pulldown|pull[- ]?down|face pull|swing|burpee|raise|fly|dip|crunch|extension|kickback|shrug)\b/i;
+
+  for (const raw of lines) {
+    const clean = raw.replace(/^[1-9]\uFE0F?\u20E3\s*/, '').replace(/^[-•*\d.)]+\s*/, '').trim();
+    if (!clean || clean.length < 4 || clean.length > 90) continue;
+    const isNumbered = /^[1-9]\uFE0F?\u20E3/.test(raw);
+    if (isNumbered || MOVE_RE.test(clean)) {
+      const namePart = clean.split(/[✅🔥💪🦍👇]/)[0].trim();
+      if (namePart.length >= 4 && !exercises.some((e) => e.name.toLowerCase() === namePart.toLowerCase())) {
+        exercises.push({
+          name: namePart.replace(/[!.]$/, '').trim(),
+          sets: '3',
+          reps: '10-12 reps',
+          restSec: 45,
+          photoUrl: photos[exercises.length] || '',
+        });
+      }
+    }
+  }
+  return exercises.slice(0, 15);
+}
+
 export async function finalizeWorkoutApifyRun(runId, baseResult) {
   const status = await checkApifySocialRun(runId);
   if (!status.done) return { done: false };
@@ -437,7 +465,7 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
     }
     if (apifyData.title) result.title = apifyData.title;
     if (apifyData.caption) {
-      result.description = apifyData.caption.slice(0, 600);
+      result.description = apifyData.caption.slice(0, 4000);
       result.extractionMethod = 'apify-social';
       try {
         const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption);
@@ -453,21 +481,10 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
           }
         }
       } catch {
-        // Fallback: extract any "X reps" or named movement lines deterministically
+        // Fallback below
       }
       if (result.exercises.length === 0) {
-        const lines = apifyData.caption.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-        const repsLine = lines.find((l) => /\b\d+\s*(reps?|sets?|sec|min)\b/i.test(l));
-        const moveLine = lines.find((l) => /^the\s+[a-z0-9 ]{3,35}[!.]?$/i.test(l) || /\b(squat|lunge|press|row|plank|deadlift|curl|push-?up|swing|burpee)\b/i.test(l));
-        if (moveLine) {
-          result.exercises.push({
-            name: moveLine.replace(/^the\s+/i, '').replace(/[!.]$/, '').trim(),
-            sets: '1',
-            reps: repsLine || '12 reps',
-            restSec: 45,
-            photoUrl: result.photos[0] || '',
-          });
-        }
+        result.exercises = fallbackParseWorkoutExercises(apifyData.caption, result.photos || []);
       }
     }
   }

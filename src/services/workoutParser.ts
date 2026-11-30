@@ -71,10 +71,13 @@ export async function fetchExtractedWorkout(rawUrl: string): Promise<ExtractedWo
  * Deterministic zero-API workout caption parser (e.g. "3x12 Goblet Squats", "45 sec Plank", "Push-ups 3 sets of 10").
  */
 export function parseWorkoutCaptionOffline(rawText: string): ExerciseItem[] {
-  const lines = rawText
+  const normalized = rawText
+    .replace(/([1-9]\uFE0F?\u20E3)/g, '\n$1 ')
+    .replace(/\s+[✅•▪︎▫︎▪️]\s+/g, '\n');
+  const lines = normalized
     .split(/\r?\n/)
-    .map((l) => l.replace(/^[-•*▪︎▫︎▪️\d+.)]+\s*/, '').trim())
-    .filter((l) => l.length > 2 && !l.startsWith('#'));
+    .map((l) => l.replace(/^[1-9]\uFE0F?\u20E3\s*/, '').replace(/^[-•*▪︎▫︎▪️\d+.)]+\s*/, '').trim())
+    .filter((l) => l.length > 3 && !l.startsWith('#'));
 
   const items: ExerciseItem[] = [];
 

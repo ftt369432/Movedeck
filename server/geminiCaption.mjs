@@ -31,7 +31,7 @@ Return ONLY a valid JSON object with keys:
 - "title": a clean, concise workout name (3-7 words, NO clickbait hooks like "FOLLOW IF..." or hashtags, e.g. "360 Kettlebell Squat")
 - "summary": a clean 1-2 sentence description of what the workout trains (no hashtags)
 - "durationMin": estimated workout minutes as a number (e.g. 20)
-- "exercises": array of { "name": string, "sets": string, "reps": string, "restSec": number } (ONLY actual physical exercises/movements; if the caption is a story, testimonial, or quote with no specific exercises listed, return [])
+- "exercises": array of { "name": string, "sets": string, "reps": string, "restSec": number } (extract every numbered or emoji-bulleted exercise such as "1️⃣ LATS – CLOSE GRIP LAT PULLDOWN" or "ROPE FACE PULL"; if sets/reps aren't stated, use sensible defaults like "3" and "10-12 reps"; ONLY return [] if the caption is a pure story/quote with zero exercises)
 
 CAPTION:
 ${String(rawText).slice(0, 8000)}`;
