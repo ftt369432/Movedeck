@@ -101,7 +101,7 @@ begin
 end;
 $$;
 
--- Example: Grant yourself Admin & a friend VIP full access (run with your real emails):
--- insert into public.movedeck_vip_allowlist (email, role, note)
--- values ('your-email@example.com', 'admin', 'Owner')
--- on conflict (email) do update set role = excluded.role;
+-- Owner / Builder Full Admin Access (edit or add VIP friends below):
+insert into public.movedeck_vip_allowlist (email, role, note)
+values ('apexcg25@gmail.com', 'admin', 'Builder / Owner')
+on conflict (email) do update set role = excluded.role;
