@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Crown, Download, Eye, Lock, Moon, Palette, Smartphone, Sun, Upload } from 'lucide-react';
+import { BookOpen, Check, Crown, Download, ExternalLink, Eye, Lock, Moon, Palette, Smartphone, Sparkles, Sun, Upload } from 'lucide-react';
 import type { ColorPalette } from '../types/workout';
 import { PLAN_CONFIG } from '../config/plans';
 import { useWorkoutStore } from '../store/useWorkoutStore';
@@ -36,7 +36,7 @@ export function SettingsView() {
 
   const handlePaletteClick = (p: (typeof PALETTES)[number]) => {
     if (p.isPro && !isPro) {
-      setUpgradeReason(`${p.label} is a MoveDeck Pro color theme.`);
+      setUpgradeReason(`${p.label} is a FormVault Pro color theme.`);
       return;
     }
     setPalette(p.id);
@@ -44,13 +44,13 @@ export function SettingsView() {
 
   const handleExport = () => {
     const blob = new Blob(
-      [JSON.stringify({ app: 'MoveDeck', version: '1.0.0', workouts, schedule }, null, 2)],
+      [JSON.stringify({ app: 'FormVault', version: '1.0.0', workouts, schedule }, null, 2)],
       { type: 'application/json' }
     );
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `movedeck-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `formvault-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -64,7 +64,7 @@ export function SettingsView() {
         importBackup(parsed.workouts, Array.isArray(parsed.schedule) ? parsed.schedule : []);
         setMsg(`Restored ${parsed.workouts.length} workouts!`);
       } else {
-        setMsg('Not a valid MoveDeck backup file.');
+        setMsg('Not a valid FormVault backup file.');
       }
     } catch {
       setMsg('Could not read that file.');
@@ -76,7 +76,7 @@ export function SettingsView() {
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold">Settings &amp; Phone Setup</h1>
         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Personalize your colors, reading size, and MoveDeck plan
+          Personalize your colors, reading size, and FormVault plan
         </p>
       </div>
 
@@ -85,14 +85,14 @@ export function SettingsView() {
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-500 mb-1">
             <Crown className="w-4 h-4" />
-            {isPro ? 'MoveDeck Pro Active' : 'Free Plan'}
+            {isPro ? 'FormVault Pro Active' : 'Free Plan'}
           </div>
           <div className="font-extrabold text-lg">
             {isPro ? 'All Themes & Unlimited Workouts Unlocked' : `${workouts.length} / ${PLAN_CONFIG.freeWorkoutLimit} Free Workouts Used`}
           </div>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
             {isPro
-              ? 'Thank you for supporting MoveDeck!'
+              ? 'Thank you for supporting FormVault!'
               : `Upgrade to Pro (${PLAN_CONFIG.yearlyPrice}) for unlimited workouts, photo galleries & all 6 themes.`}
           </p>
         </div>
@@ -199,11 +199,61 @@ export function SettingsView() {
           Share Straight From Instagram, TikTok &amp; YouTube
         </div>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          Add MoveDeck to your phone Home Screen, then tap <strong>Share &rarr; MoveDeck</strong> on any workout video or post. MoveDeck extracts the photos, auto-sorts the category, and lets you assign it to any day in your Weekly Routine Planner.
+          Add FormVault to your phone Home Screen, then tap <strong>Share &rarr; FormVault</strong> on any workout video or post. FormVault extracts the photos, moves, and reps, auto-sorts the category, and lets you assign it to any day in your Weekly Routine Planner.
         </p>
       </section>
 
       <CloudAccountCard />
+
+      {/* Companion Suite Cross-Promotion */}
+      <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-extrabold text-lg flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-sky-500" />
+            More From the Deck Suite
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-500">
+            Companion Apps
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <a
+            href="https://savordeck-app.netlify.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sculpted-card rounded-2xl p-4 flex items-start justify-between gap-3 hover:ring-2 hover:ring-sky-500/40 transition"
+          >
+            <div className="space-y-1">
+              <div className="font-extrabold text-sm flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-emerald-500" />
+                SavorDeck (Recipes)
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Pair your workouts with 1-tap recipe clipping, digital cookbooks &amp; grocery lists.
+              </p>
+            </div>
+            <ExternalLink className="w-4 h-4 shrink-0 opacity-60 mt-0.5" />
+          </a>
+
+          <a
+            href="https://sutraflow.us"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sculpted-card rounded-2xl p-4 flex items-start justify-between gap-3 hover:ring-2 hover:ring-sky-500/40 transition"
+          >
+            <div className="space-y-1">
+              <div className="font-extrabold text-sm flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                SutraFlow Smart Sync
+              </div>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Connect FormVault + SavorDeck to smart rules, voice onboarding &amp; AI calendar sync.
+              </p>
+            </div>
+            <ExternalLink className="w-4 h-4 shrink-0 opacity-60 mt-0.5" />
+          </a>
+        </div>
+      </section>
 
       <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-3">
         <h2 className="font-extrabold text-lg">Backup &amp; Restore</h2>
