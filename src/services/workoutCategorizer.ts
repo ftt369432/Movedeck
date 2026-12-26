@@ -51,6 +51,33 @@ export const WORKOUT_CATEGORIES: WorkoutCategoryMeta[] = [
     keywords: ['hiit', 'cardio', 'tabata', 'amrap', 'emom', 'sprint', 'burpee', 'jump rope', 'running', 'conditioning', 'fat burn'],
   },
   {
+    name: 'Boxing & Combat',
+    emoji: '🥊',
+    description: 'Boxing combos, heavy bag rounds, Muay Thai, MMA, shadowboxing & mace/combat conditioning',
+    keywords: [
+      'boxing',
+      'heavy bag',
+      'shadowbox',
+      'muay thai',
+      'kickboxing',
+      'mma',
+      'ufc',
+      'jab',
+      'cross',
+      'uppercut',
+      'sparring',
+      'punch',
+      'footwork',
+      'bjj',
+      'jiu jitsu',
+      'wrestling',
+      'martial arts',
+      'mace',
+      'gada',
+      'combat',
+    ],
+  },
+  {
     name: 'Strength & Weights',
     emoji: '🏋️',
     description: 'Dumbbell, kettlebell, barbell, and progressive strength',
@@ -91,6 +118,8 @@ export function autoDetectWorkoutCategory(input: {
 
 export function autoDetectEquipment(text: string): string {
   const lower = text.toLowerCase();
+  if (lower.includes('heavy bag') || lower.includes('boxing') || lower.includes('gloves')) return 'Heavy Bag & Gloves';
+  if (lower.includes('mace') || lower.includes('gada')) return 'Mace / Gada';
   if (lower.includes('dumbbell')) return 'Dumbbells';
   if (lower.includes('kettlebell')) return 'Kettlebell';
   if (lower.includes('band')) return 'Resistance Bands';

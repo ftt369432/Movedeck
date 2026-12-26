@@ -50,6 +50,43 @@ const server = http.createServer(async (req, res) => {
 
   const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
 
+  if (reqUrl.pathname === '/api/image-proxy') {
+    const imgUrl = reqUrl.searchParams.get('url') || '';
+    if (!/^https?:\/\//i.test(imgUrl)) {
+      res.writeHead(400);
+      res.end('Invalid URL');
+      return;
+    }
+    try {
+      const upstream = await fetch(imgUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!upstream.ok) {
+        res.writeHead(502);
+        res.end('Upstream error');
+        return;
+      }
+      const ct = upstream.headers.get('content-type') || 'image/jpeg';
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(200, {
+        'Content-Type': ct,
+        'Cache-Control': 'public, max-age=86400',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(buf);
+    } catch {
+      res.writeHead(502);
+      res.end('Proxy failed');
+    }
+    return;
+  }
+
+  if (reqUrl.pathname === '/api/entitlement') {
+    sendJson(res, 200, { ok: true, enforced: false, isPro: false, accessTier: 'free', pullsUsed: 0, freeLimit: 10 });
+    return;
+  }
+
   if (reqUrl.pathname === '/api/health') {
     sendJson(res, 200, {
       ok: true,

@@ -20,21 +20,42 @@ export function loadLocalEnv(baseDir) {
   }
 }
 
-export async function parseWorkoutCaptionWithGemini(rawText) {
+async function fetchVideoInlinePart(videoUrl) {
+  if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) return null;
+  try {
+    const res = await fetch(videoUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return null;
+    const cl = Number(res.headers.get('content-length') || 0);
+    if (cl > 15 * 1024 * 1024) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length === 0 || buf.length > 15 * 1024 * 1024) return null;
+    return { inlineData: { mimeType: 'video/mp4', data: buf.toString('base64') } };
+  } catch {
+    return null;
+  }
+}
+
+export async function parseWorkoutCaptionWithGemini(rawText, videoUrl = '') {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return { usedAi: false, exercises: [] };
   }
 
-  const prompt = `You are a fitness routine formatter. Given a social media workout caption, extract and clean every field from top to bottom.
+  const prompt = `You are a fitness routine formatter. Watch/listen to the attached video (if present) AND read the social media caption below. Extract EVERY exercise spoken aloud, demonstrated on screen, or listed in the caption.
 Return ONLY a valid JSON object with keys:
-- "title": a clean, concise workout name (3-7 words, NO clickbait hooks like "FOLLOW IF..." or hashtags, e.g. "360 Kettlebell Squat")
+- "title": a clean, concise workout name (3-7 words, NO clickbait hooks or hashtags)
 - "summary": a clean 1-2 sentence description of what the workout trains (no hashtags)
 - "durationMin": estimated workout minutes as a number (e.g. 20)
-- "exercises": array of { "name": string, "sets": string, "reps": string, "restSec": number } (extract every numbered or emoji-bulleted exercise such as "1️⃣ LATS – CLOSE GRIP LAT PULLDOWN" or "ROPE FACE PULL"; if sets/reps aren't stated, use sensible defaults like "3" and "10-12 reps"; ONLY return [] if the caption is a pure story/quote with zero exercises)
+- "exercises": array of { "name": string, "sets": string, "reps": string, "restSec": number } (if sets/reps aren't stated, use sensible defaults like "3" and "10-12 reps")
 
-CAPTION:
-${String(rawText).slice(0, 8000)}`;
+CAPTION / TRANSCRIPT:
+${String(rawText || '').slice(0, 8000)}`;
+
+  const videoPart = await fetchVideoInlinePart(videoUrl);
+  const parts = videoPart ? [videoPart, { text: prompt }] : [{ text: prompt }];
 
   for (const model of ['gemini-3.5-flash-lite', 'gemini-3.8-flash']) {
     try {
@@ -44,9 +65,9 @@ ${String(rawText).slice(0, 8000)}`;
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(videoPart ? 28000 : 12000),
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts }],
           generationConfig: { responseMimeType: 'application/json' },
         }),
       });

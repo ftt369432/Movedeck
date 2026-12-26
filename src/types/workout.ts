@@ -17,7 +17,8 @@ export type WorkoutCategory =
   | 'Mobility & Stretching'
   | 'Yoga & Recovery'
   | 'Gentle & Low-Impact'
-  | 'Strength & Weights';
+  | 'Strength & Weights'
+  | 'Boxing & Combat';
 
 export type DifficultyLevel = 'Gentle' | 'Moderate' | 'Intense';
 
@@ -37,6 +38,7 @@ export interface Workout {
   sourceUrl: string;
   platform: SocialPlatform;
   creator: string;
+  creatorAvatarUrl?: string;
   sourceSite: string;
   imageUrl: string;
   photos: string[];
@@ -67,6 +69,7 @@ export interface ExtractedWorkoutPayload {
   imageUrl: string;
   photos: string[];
   creator: string;
+  creatorAvatarUrl?: string;
   sourceSite: string;
   durationMin: number;
   exercises: ExerciseItem[];

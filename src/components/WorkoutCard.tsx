@@ -14,7 +14,11 @@ export function WorkoutCard({ workout, onOpen, onToggleFavorite }: WorkoutCardPr
   const plat = PLATFORM_LABELS[workout.platform];
   const cat = getWorkoutCategoryMeta(workout.category);
   const [imgFailed, setImgFailed] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const displayImg = !imgFailed ? resolveDisplayImageUrl(workout.imageUrl) : undefined;
+  const displayAvatar = !avatarFailed ? resolveDisplayImageUrl(workout.creatorAvatarUrl) : undefined;
+  const creatorLabel = workout.creator || workout.sourceSite || 'My Workout';
+  const creatorInitial = creatorLabel.replace(/^@/, '').charAt(0).toUpperCase() || 'W';
 
   return (
     <article
@@ -76,9 +80,24 @@ export function WorkoutCard({ workout, onOpen, onToggleFavorite }: WorkoutCardPr
           {workout.title}
         </h3>
 
-        <p className="text-xs mb-3 truncate" style={{ color: 'var(--text-secondary)' }}>
-          {workout.equipment} &middot; {workout.creator || workout.sourceSite}
-        </p>
+        <div className="flex items-center gap-2 mb-3">
+          {displayAvatar ? (
+            <img
+              src={displayAvatar}
+              alt={creatorLabel}
+              onError={() => setAvatarFailed(true)}
+              className="w-6 h-6 rounded-full object-cover border border-sky-500/30 shrink-0"
+              loading="lazy"
+            />
+          ) : (
+            <span className="w-6 h-6 rounded-full bg-sky-500/15 text-sky-500 text-[11px] font-extrabold flex items-center justify-center shrink-0">
+              {creatorInitial}
+            </span>
+          )}
+          <p className="text-xs font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
+            {creatorLabel} &middot; {workout.equipment}
+          </p>
+        </div>
 
         <div className="mt-auto pt-3 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-3 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>

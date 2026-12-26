@@ -1,10 +1,37 @@
 import { useState } from 'react';
-import { CalendarCheck2, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { CalendarCheck2, CheckCircle2, Download, Plus, Trash2 } from 'lucide-react';
 import type { WeekdayKey } from '../types/workout';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 
 const DAYS: WeekdayKey[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const JS_DAY_TO_KEY: WeekdayKey[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const ICS_BYDAY: Record<WeekdayKey, string> = {
+  Mon: 'MO',
+  Tue: 'TU',
+  Wed: 'WE',
+  Thu: 'TH',
+  Fri: 'FR',
+  Sat: 'SA',
+  Sun: 'SU',
+};
+const JS_DAY_INDEX: Record<WeekdayKey, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+function pad2(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+function toIcsUtc(d: Date) {
+  return (
+    d.getUTCFullYear() +
+    pad2(d.getUTCMonth() + 1) +
+    pad2(d.getUTCDate()) +
+    'T' +
+    pad2(d.getUTCHours()) +
+    pad2(d.getUTCMinutes()) +
+    pad2(d.getUTCSeconds()) +
+    'Z'
+  );
+}
 
 export function WeeklyCalendarView() {
   const { workouts, schedule, addScheduledSession, removeScheduledSession, selectWorkout } = useWorkoutStore();
@@ -24,13 +51,67 @@ export function WeeklyCalendarView() {
 
   const todaySessions = schedule.filter((s) => s.day === todayKey);
 
+  const handleExportRoutineIcs = () => {
+    if (schedule.length === 0) return;
+    const now = new Date();
+    const events = schedule
+      .map((s) => {
+        const wo = workouts.find((w) => w.id === s.workoutId);
+        if (!wo) return '';
+        const [hh, mm] = (s.time || '08:00').split(':').map(Number);
+        const start = new Date(now);
+        const diff = (JS_DAY_INDEX[s.day] - start.getDay() + 7) % 7;
+        start.setDate(start.getDate() + diff);
+        start.setHours(hh || 8, mm || 0, 0, 0);
+        const end = new Date(start.getTime() + (wo.durationMin || 30) * 60 * 1000);
+        const esc = (str: string) => str.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        return [
+          'BEGIN:VEVENT',
+          `UID:formvault-${s.id}@formvault.app`,
+          `DTSTAMP:${toIcsUtc(now)}`,
+          `DTSTART:${toIcsUtc(start)}`,
+          `DTEND:${toIcsUtc(end)}`,
+          s.repeatWeekly ? `RRULE:FREQ=WEEKLY;BYDAY=${ICS_BYDAY[s.day]}` : '',
+          `SUMMARY:${esc(`Workout: ${wo.title}`)}`,
+          `DESCRIPTION:${esc(`${wo.durationMin} min | ${wo.category}${wo.sourceUrl ? `\nVideo: ${wo.sourceUrl}` : ''}`)}`,
+          'END:VEVENT',
+        ]
+          .filter(Boolean)
+          .join('\r\n');
+      })
+      .filter(Boolean);
+
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FormVault//Weekly Routine//EN', ...events, 'END:VCALENDAR'].join(
+      '\r\n'
+    );
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'formvault-weekly-routine.ics';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 pb-20">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold">Weekly Routine Planner</h1>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Pick which workouts you do each day — simple, visual, and ready whenever you open MoveDeck
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold">Weekly Routine Planner</h1>
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Pick which workouts you do each day — simple, visual, and ready whenever you open FormVault
+          </p>
+        </div>
+        {schedule.length > 0 && (
+          <button
+            type="button"
+            onClick={handleExportRoutineIcs}
+            className="btn-steel-shimmer px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            Export to iPhone / Google Cal (.ics)
+          </button>
+        )}
       </div>
 
       {/* Today's Routine Spotlight */}

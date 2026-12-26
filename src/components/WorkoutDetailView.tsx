@@ -283,17 +283,23 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold uppercase" style={{ color: 'var(--text-secondary)' }}>
-              Rest Timer:
+              Rest / Round Timer:
             </span>
-            {[30, 45, 60].map((s) => (
+            {[
+              { label: '30s', sec: 30 },
+              { label: '45s', sec: 45 },
+              { label: '60s', sec: 60 },
+              { label: '2m Rd', sec: 120 },
+              { label: '3m Rd', sec: 180 },
+            ].map((p) => (
               <button
-                key={s}
+                key={p.sec}
                 type="button"
-                onClick={() => startTimer(s)}
+                onClick={() => startTimer(p.sec)}
                 className="btn-platinum px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Play className="w-3 h-3 text-sky-500" />
-                {s}s
+                {p.label}
               </button>
             ))}
             {timerSec > 0 && (

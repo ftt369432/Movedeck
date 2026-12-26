@@ -15,7 +15,8 @@ import {
 import { useWorkoutStore } from './store/useWorkoutStore';
 import { fetchServerEntitlement, getCurrentUser, getSupabaseClient } from './services/supabaseSync';
 import { WORKOUT_CATEGORIES } from './services/workoutCategorizer';
-import type { ActiveTab, WorkoutCategory } from './types/workout';
+import { PLATFORM_LABELS } from './services/workoutParser';
+import type { ActiveTab, SocialPlatform, WorkoutCategory } from './types/workout';
 import { ClipWorkoutModal } from './components/ClipWorkoutModal';
 import { ProUpgradeModal } from './components/ProUpgradeModal';
 import { PLAN_CONFIG } from './config/plans';
@@ -43,12 +44,19 @@ export function App() {
 
   const [quickLink, setQuickLink] = useState('');
   const [clipperOpen, setClipperOpen] = useState(false);
+  const [clipperManual, setClipperManual] = useState(false);
   const [paywallReason, setPaywallReason] = useState<string | null>(null);
   const [clipperUrl, setClipperUrl] = useState('');
   const [clipperCaption, setClipperCaption] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<WorkoutCategory | 'ALL' | 'FAVORITES'>('ALL');
+  const [platformFilter, setPlatformFilter] = useState<SocialPlatform | 'ALL'>('ALL');
+  const [creatorFilter, setCreatorFilter] = useState<string>('ALL');
   const [accountLabel, setAccountLabel] = useState<string>('Sign In');
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeTab, selectedWorkoutId]);
 
   useEffect(() => {
     const syncAccount = async () => {
@@ -103,26 +111,39 @@ export function App() {
     [workouts, selectedWorkoutId]
   );
 
+  const creatorOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of workouts) {
+      const c = (w.creator || w.sourceSite || '').trim();
+      if (c) set.add(c);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [workouts]);
+
   const filteredWorkouts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return workouts.filter((w) => {
       if (categoryFilter === 'FAVORITES' && !w.isFavorite) return false;
       if (categoryFilter !== 'ALL' && categoryFilter !== 'FAVORITES' && w.category !== categoryFilter) return false;
+      if (platformFilter !== 'ALL' && w.platform !== platformFilter) return false;
+      if (creatorFilter !== 'ALL' && (w.creator || w.sourceSite || '').trim() !== creatorFilter) return false;
       if (!q) return true;
       return (
         w.title.toLowerCase().includes(q) ||
         w.category.toLowerCase().includes(q) ||
+        w.creator.toLowerCase().includes(q) ||
         w.equipment.toLowerCase().includes(q) ||
         w.exercises.some((e) => e.name.toLowerCase().includes(q))
       );
     });
-  }, [workouts, searchQuery, categoryFilter]);
+  }, [workouts, searchQuery, categoryFilter, platformFilter, creatorFilter]);
 
-  const openClipper = (url = '') => {
+  const openClipper = (url = '', manual = false) => {
     if (!isPro && workouts.length >= PLAN_CONFIG.freeWorkoutLimit) {
       setPaywallReason(`You reached the ${PLAN_CONFIG.freeWorkoutLimit}-workout Free limit. Upgrade to Pro for unlimited workouts!`);
       return;
     }
+    setClipperManual(manual);
     setClipperUrl(url);
     setClipperCaption('');
     setClipperOpen(true);
@@ -203,7 +224,16 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => openClipper('')}
+              onClick={() => openClipper('', true)}
+              className="btn-platinum px-3.5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
+              title="Create your own custom workout"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">My Workout</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openClipper('', false)}
               className="btn-steel-shimmer px-4 py-2.5 rounded-2xl font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
@@ -267,16 +297,46 @@ export function App() {
             </section>
 
             <section className="space-y-3">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 opacity-60" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search workouts, exercises, or equipment..."
-                  className="w-full pl-11 pr-4 py-3 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 opacity-60" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search workouts, exercises, creator, or equipment..."
+                    className="w-full pl-11 pr-4 py-3 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
+                    style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
+                  />
+                </div>
+                <select
+                  value={creatorFilter}
+                  onChange={(e) => setCreatorFilter(e.target.value)}
+                  aria-label="Filter by creator"
+                  className="px-4 py-3 rounded-2xl border text-sm font-bold outline-none focus:ring-2 focus:ring-sky-500"
                   style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
-                />
+                >
+                  <option value="ALL">All Creators ({creatorOptions.length})</option>
+                  {creatorOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={platformFilter}
+                  onChange={(e) => setPlatformFilter(e.target.value as SocialPlatform | 'ALL')}
+                  aria-label="Filter by platform"
+                  className="px-4 py-3 rounded-2xl border text-sm font-bold outline-none focus:ring-2 focus:ring-sky-500"
+                  style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
+                >
+                  <option value="ALL">All Platforms</option>
+                  {(Object.keys(PLATFORM_LABELS) as SocialPlatform[]).map((p) => (
+                    <option key={p} value={p}>
+                      {PLATFORM_LABELS[p].label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -351,6 +411,7 @@ export function App() {
         <ClipWorkoutModal
           initialUrl={clipperUrl}
           initialCaption={clipperCaption}
+          startManual={clipperManual}
           onClose={() => setClipperOpen(false)}
           onSaved={(id) => {
             setClipperOpen(false);

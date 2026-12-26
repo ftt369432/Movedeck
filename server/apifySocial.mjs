@@ -172,7 +172,16 @@ export async function checkApifySocialRun(runId) {
     item.pageName,
     item.user?.name
   );
+  const creatorAvatarUrl = pickFirstString(
+    item.authorMeta?.avatar,
+    item.ownerProfilePicUrl,
+    item.channelAvatarUrl,
+    item.user?.profilePicUrl,
+    item.user?.profile_pic_url
+  );
   const photos = collectImages(item);
+  const childVideo = Array.isArray(item.childPosts) ? item.childPosts.find((c) => typeof c?.videoUrl === 'string' && c.videoUrl)?.videoUrl : '';
+  const videoUrl = pickFirstString(item.videoUrl, childVideo);
 
   return {
     done: true,
@@ -180,8 +189,11 @@ export async function checkApifySocialRun(runId) {
       caption,
       title: pickFirstString(item.title, caption.split(/\r?\n/)[0]?.slice(0, 80)),
       creator,
+      creatorAvatarUrl,
       photos,
       imageUrl: photos[0] || '',
+      videoUrl,
+      hasTranscript: Boolean(subtitleText),
     },
   };
 }

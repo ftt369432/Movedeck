@@ -218,7 +218,7 @@ export function SettingsView() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <a
-            href="https://savordeck-app.netlify.app"
+            href="https://savordeck.sutraflow.us"
             target="_blank"
             rel="noopener noreferrer"
             className="sculpted-card rounded-2xl p-4 flex items-start justify-between gap-3 hover:ring-2 hover:ring-sky-500/40 transition"
@@ -236,7 +236,7 @@ export function SettingsView() {
           </a>
 
           <a
-            href="https://sutraflow.us"
+            href="https://sutraflow.us/apps"
             target="_blank"
             rel="noopener noreferrer"
             className="sculpted-card rounded-2xl p-4 flex items-start justify-between gap-3 hover:ring-2 hover:ring-sky-500/40 transition"

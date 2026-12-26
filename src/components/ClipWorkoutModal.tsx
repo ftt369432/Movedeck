@@ -13,23 +13,25 @@ import { useWorkoutStore } from '../store/useWorkoutStore';
 interface ClipWorkoutModalProps {
   initialUrl?: string;
   initialCaption?: string;
+  startManual?: boolean;
   onClose: () => void;
   onSaved: (workoutId: string) => void;
 }
 
-export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', onClose, onSaved }: ClipWorkoutModalProps) {
+export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', startManual = false, onClose, onSaved }: ClipWorkoutModalProps) {
   const { addWorkout } = useWorkoutStore();
   const photoUploadRef = useRef<HTMLInputElement>(null);
 
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [extracting, setExtracting] = useState(false);
   const [error, setError] = useState('');
-  const [hasExtracted, setHasExtracted] = useState(false);
+  const [hasExtracted, setHasExtracted] = useState(startManual);
 
   const [title, setTitle] = useState('');
   const [platform, setPlatform] = useState<SocialPlatform>('web');
-  const [creator, setCreator] = useState('');
-  const [sourceSite, setSourceSite] = useState('');
+  const [creator, setCreator] = useState(startManual ? 'My Gym' : '');
+  const [creatorAvatarUrl, setCreatorAvatarUrl] = useState('');
+  const [sourceSite, setSourceSite] = useState(startManual ? 'My Workout' : '');
   const [sourceUrl, setSourceUrl] = useState('');
   const [description, setDescription] = useState('');
   const [durationMin, setDurationMin] = useState(20);
@@ -60,6 +62,7 @@ export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', onClose
       setPlatform(data.platform);
       setTitle(data.title);
       setCreator(data.creator);
+      setCreatorAvatarUrl(data.creatorAvatarUrl || '');
       setSourceSite(data.sourceSite);
       setDescription(data.description);
       setDurationMin(data.durationMin || 20);
@@ -149,8 +152,9 @@ export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', onClose
       title: title.trim() || 'Saved Workout',
       sourceUrl: cleanUrl,
       platform,
-      creator: creator.trim() || sourceSite || 'Coach',
-      sourceSite: sourceSite || 'Web',
+      creator: creator.trim() || sourceSite || 'My Gym',
+      creatorAvatarUrl: creatorAvatarUrl.trim() || undefined,
+      sourceSite: sourceSite || 'My Workout',
       imageUrl: selectedPhotos[0] || '',
       photos: selectedPhotos,
       description: description.trim(),
@@ -170,9 +174,13 @@ export function ClipWorkoutModal({ initialUrl = '', initialCaption = '', onClose
       <div className="sculpted-tray w-full max-w-2xl rounded-3xl p-5 sm:p-7 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold">Pull a Workout Link</h2>
+            <h2 className="text-xl sm:text-2xl font-extrabold">
+              {startManual ? 'Create Your Own Workout' : 'Pull a Workout Link'}
+            </h2>
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Extracts title, photos, moves &amp; auto-sorts into your weekly routine
+              {startManual
+                ? 'Build your own barbell, mace, heavy bag, or mobility routine — or paste a link anytime'
+                : 'Extracts title, photos, moves & auto-sorts into your weekly routine'}
             </p>
           </div>
           <button
