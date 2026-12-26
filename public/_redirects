@@ -1,2 +1,6 @@
-/api/extract   /.netlify/functions/extract   200
-/*             /index.html                   200
+/api/extract         /.netlify/functions/extract         200
+/api/extract-status  /.netlify/functions/extract-status  200
+/api/parse-caption   /.netlify/functions/parse-caption   200
+/api/image-proxy     /.netlify/functions/image-proxy     200
+/api/entitlement     /.netlify/functions/entitlement     200
+/*                   /index.html                         200
