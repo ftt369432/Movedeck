@@ -345,11 +345,14 @@ export async function extractWorkoutFromUrl(rawInput) {
       result.needsCaptionPaste = result.exercises.length === 0;
       const minMatch = result.title.match(/(\d+)\s*(?:min|minute)/i);
       if (minMatch) result.durationMin = Number(minMatch[1]);
-      return result;
+      if (result.exercises.length > 0 || !process.env.APIFY_API_TOKEN) {
+        return result;
+      }
     }
   }
 
-  const isSocialWall = platform === 'instagram' || platform === 'facebook' || platform === 'tiktok';
+  const isSocialWall =
+    platform === 'instagram' || platform === 'facebook' || platform === 'tiktok' || platform === 'youtube';
   if (isSocialWall && process.env.APIFY_API_TOKEN) {
     try {
       const runId = await startApifySocialRun(platform, sourceUrl);

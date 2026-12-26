@@ -13,7 +13,7 @@ function getActorConfig(platform, sourceUrl) {
     case 'tiktok':
       return {
         actor: 'clockworks~tiktok-scraper',
-        input: { postURLs: [sourceUrl], resultsPerPage: 1 },
+        input: { postURLs: [sourceUrl], resultsPerPage: 1, shouldDownloadSubtitles: true },
       };
     case 'facebook':
       return {
@@ -23,7 +23,7 @@ function getActorConfig(platform, sourceUrl) {
     case 'youtube':
       return {
         actor: 'streamers~youtube-scraper',
-        input: { startUrls: [{ url: sourceUrl }], maxResults: 1 },
+        input: { startUrls: [{ url: sourceUrl }], maxResults: 1, downloadSubtitles: true, saveSubsToKVS: false },
       };
     default:
       return null;
@@ -76,6 +76,41 @@ export async function startApifySocialRun(platform, sourceUrl) {
   return json?.data?.id || null;
 }
 
+function cleanVttToText(raw = '') {
+  return String(raw)
+    .replace(/^WEBVTT[\s\S]*?\n\n/i, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line &&
+        !/^\d+$/.test(line) &&
+        !/^\d{2}:\d{2}[:.]\d{2}/.test(line) &&
+        !line.includes('-->') &&
+        !/^NOTE\b/i.test(line)
+    )
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function fetchSubtitleLinkText(item) {
+  const links = Array.isArray(item?.videoMeta?.subtitleLinks) ? item.videoMeta.subtitleLinks : [];
+  const preferred =
+    links.find((l) => /^en/i.test(String(l?.language || '')) && (l?.downloadLink || l?.tiktokLink)) ||
+    links.find((l) => l?.downloadLink || l?.tiktokLink);
+  const targetUrl = preferred?.downloadLink || preferred?.tiktokLink || item?.videoMeta?.transcriptionLink || '';
+  if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) return '';
+  try {
+    const res = await fetch(targetUrl, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return '';
+    const raw = await res.text();
+    return cleanVttToText(raw);
+  } catch {
+    return '';
+  }
+}
+
 export async function checkApifySocialRun(runId) {
   const token = (process.env.APIFY_API_TOKEN || '').trim();
   if (!token || !runId) return { done: true, item: null };
@@ -105,6 +140,15 @@ export async function checkApifySocialRun(runId) {
   if (!item || typeof item !== 'object') return { done: true, item: null };
 
   const baseCaption = pickFirstString(item.caption, item.text, item.description, item.title, item.message);
+  let subtitleText = Array.isArray(item.subtitles)
+    ? item.subtitles.map((s) => (typeof s === 'string' ? s : s?.srt || s?.plaintext || s?.text || '')).filter(Boolean).join('\n')
+    : typeof item.subtitles === 'string'
+      ? item.subtitles
+      : pickFirstString(item.transcript, item.videoTranscript);
+  if (!subtitleText) {
+    subtitleText = await fetchSubtitleLinkText(item);
+  }
+  const visualSummary = pickFirstString(item.videoMeta?.aiVideoDescription, item.videoMeta?.aiVideoSummary);
   const owner = (item.ownerUsername || '').toLowerCase();
   const creatorComments = [];
   if (Array.isArray(item.latestComments)) {
@@ -115,9 +159,11 @@ export async function checkApifySocialRun(runId) {
       }
     }
   }
-  const caption = creatorComments.length
-    ? `${baseCaption}\n\nCreator Tips:\n${creatorComments.slice(0, 3).join('\n')}`
-    : baseCaption;
+  const captionParts = [baseCaption];
+  if (subtitleText) captionParts.push(`Full Spoken Transcript:\n${subtitleText.slice(0, 10000)}`);
+  if (visualSummary) captionParts.push(`On-Screen / Video Context:\n${visualSummary}`);
+  if (creatorComments.length) captionParts.push(`Creator Comments:\n${creatorComments.slice(0, 3).join('\n')}`);
+  const caption = captionParts.filter(Boolean).join('\n\n');
   const creator = pickFirstString(
     item.ownerUsername ? `@${item.ownerUsername}` : '',
     item.authorMeta?.name,
