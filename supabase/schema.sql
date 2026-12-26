@@ -105,3 +105,11 @@ $$;
 insert into public.movedeck_vip_allowlist (email, role, note)
 values ('apexcg25@gmail.com', 'admin', 'Builder / Owner')
 on conflict (email) do update set role = excluded.role;
+
+
+-- Master Owner Unlimited Admin Access
+insert into public.formvault_vip_allowlist (email, role, note)
+values
+  ('apexcg25@gmail.com', 'admin', 'Master Owner'),
+  ('pinnacleconsulting432@gmail.com', 'admin', 'Master Owner')
+on conflict (email) do update set role = excluded.role;

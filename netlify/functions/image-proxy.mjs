@@ -1,4 +1,4 @@
-const ALLOWED_CDN_RE = /^https?:\/\/[^/]*(fbcdn\.net|cdninstagram\.com|instagram\.com|tiktokcdn\.com|muscdn\.com|ytimg\.com|pinimg\.com)/i;
+const ALLOWED_CDN_RE = /^https?:\/\/[^/]*(fbcdn\.net|cdninstagram\.com|instagram\.com|tiktokcdn\.com|tiktokcdn-us\.com|muscdn\.com|ytimg\.com|ggpht\.com|googleusercontent\.com|pinimg\.com)/i;
 
 export default async (req) => {
   const reqUrl = new URL(req.url);
