@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudDownload, CloudUpload, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { CheckCircle2, Cloud, CloudDownload, CloudUpload, LogOut, Mail, ShieldCheck, Trash2 } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import {
   deleteCloudAccountData,
-  fetchServerEntitlement,
   getCurrentUser,
+  getSupabaseClient,
   isSupabaseConfigured,
   pullVaultFromCloud,
   pushVaultToCloud,
@@ -12,88 +12,77 @@ import {
   signInWithPassword,
   signOutCloud,
   signUpWithPassword,
-  type ServerEntitlement,
 } from '../services/supabaseSync';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 
 export function CloudAccountCard() {
   const { workouts, schedule, palette, isPro, importBackup, setPalette, setProStatus } = useWorkoutStore();
   const [user, setUser] = useState<User | null>(null);
-  const [entitlement, setEntitlement] = useState<ServerEntitlement | null>(null);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'password' | 'magic'>('password');
+  const [status, setStatus] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [showLegal, setShowLegal] = useState(false);
 
   const configured = isSupabaseConfigured();
 
-  const refreshEntitlement = async () => {
-    const ent = await fetchServerEntitlement('/api/entitlement');
-    if (ent) {
-      setEntitlement(ent);
-      if (ent.enforced) setProStatus(ent.isPro);
-    }
-  };
-
   useEffect(() => {
-    if (configured) {
-      void getCurrentUser().then((u) => {
-        setUser(u);
-        if (u) void refreshEntitlement();
-      });
-    }
-  }, [configured]);
+    void getCurrentUser().then(setUser);
+    const sb = getSupabaseClient();
+    const sub = sb?.auth.onAuthStateChange((_ev, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => {
+      sub?.data.subscription.unsubscribe();
+    };
+  }, []);
 
-  const handlePasswordSignIn = async (e: React.FormEvent) => {
+  const handleSubmitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const u = await signInWithPassword(email, password);
-      setUser(u);
-      setPassword('');
-      await refreshEntitlement();
-      setMessage('Signed in!');
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Sign-in failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handlePasswordSignUp = async () => {
-    if (!email.trim() || password.length < 6) {
-      setMessage('Enter your email and a password (6+ characters) to create an account.');
+    if (!email.trim() || !password.trim()) {
+      setErrorMsg('Please enter both your email and a password (at least 6 characters).');
       return;
     }
     setBusy(true);
-    setMessage('');
+    setStatus('');
+    setErrorMsg('');
     try {
-      const u = await signUpWithPassword(email, password);
-      if (u) setUser(u);
-      setMessage('Account created! Check your email if confirmation is required, or sign in now.');
-      await refreshEntitlement();
+      if (authMode === 'signup') {
+        const u = await signUpWithPassword(email, password);
+        setUser(u);
+        if (u) {
+          await pushVaultToCloud({ workouts, schedule, palette, isPro });
+          setStatus('Account created & your workouts are now saved to Cloud!');
+        } else {
+          setStatus('Account created! Check your inbox to confirm your email, then sign in.');
+        }
+      } else {
+        const u = await signInWithPassword(email, password);
+        setUser(u);
+        await pushVaultToCloud({ workouts, schedule, palette, isPro });
+        setStatus('Signed in! Your workouts & routine are now auto-syncing to Cloud.');
+      }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Sign-up failed.');
+      setErrorMsg(err instanceof Error ? err.message : 'Sign-in failed. Please double-check your email and password.');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
+  const handleMagicLink = async () => {
+    if (!email.trim()) {
+      setErrorMsg('Type your email address above first, then tap Send Magic Link.');
+      return;
+    }
     setBusy(true);
-    setMessage('');
+    setStatus('');
+    setErrorMsg('');
     try {
       await sendMagicLink(email);
-      setMessage('Check your email for your 1-tap sign-in link!');
-      setEmail('');
+      setStatus(`Magic Link sent to ${email.trim()}! Click the link in your email to sign in & auto-save.`);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not send sign-in link.');
+      setErrorMsg(err instanceof Error ? err.message : 'Could not send Magic Link.');
     } finally {
       setBusy(false);
     }
@@ -101,12 +90,12 @@ export function CloudAccountCard() {
 
   const handlePush = async () => {
     setBusy(true);
-    setMessage('');
+    setErrorMsg('');
     try {
       await pushVaultToCloud({ workouts, schedule, palette, isPro });
-      setMessage('All workouts & weekly routine synced to your cloud account!');
+      setStatus(`Saved ${workouts.length} workouts & ${schedule.length} routine slots to Cloud!`);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Cloud sync failed.');
+      setErrorMsg(err instanceof Error ? err.message : 'Cloud sync failed.');
     } finally {
       setBusy(false);
     }
@@ -114,29 +103,29 @@ export function CloudAccountCard() {
 
   const handlePull = async () => {
     setBusy(true);
-    setMessage('');
+    setErrorMsg('');
     try {
       const data = await pullVaultFromCloud();
-      if (!data) {
-        setMessage('No cloud backup found yet — tap Sync Up first.');
-      } else {
+      if (data) {
         importBackup(data.workouts, data.schedule);
         if (data.palette) setPalette(data.palette);
         if (typeof data.isPro === 'boolean') setProStatus(data.isPro);
-        setMessage(`Restored ${data.workouts.length} workouts from cloud!`);
+        setStatus(`Loaded ${data.workouts.length} workouts from Cloud.`);
+      } else {
+        setStatus('No cloud backup saved yet — click Save Now to upload your current workouts.');
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Cloud restore failed.');
+      setErrorMsg(err instanceof Error ? err.message : 'Could not load from cloud.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleDeleteAll = async () => {
-    if (!window.confirm('Delete all MoveDeck data from this device and cloud? This cannot be undone.')) return;
+    if (!window.confirm('Delete your FormVault cloud data and clear local vault? This cannot be undone.')) return;
     setBusy(true);
     try {
-      if (user) await deleteCloudAccountData();
+      await deleteCloudAccountData();
       localStorage.removeItem('movedeck_vault_v1');
       window.location.reload();
     } finally {
@@ -145,168 +134,152 @@ export function CloudAccountCard() {
   };
 
   return (
-    <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-extrabold text-lg">
-          <Cloud className="w-5 h-5" style={{ color: 'var(--accent-primary)' }} />
-          Cloud Sync &amp; Account (Optional)
+    <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-4 border border-sky-500/20">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-extrabold text-lg flex items-center gap-2">
+            <Cloud className="w-5 h-5 text-sky-500" />
+            Cloud Sync &amp; Account
+          </div>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+            {user
+              ? 'Auto-Sync is ON — every Workout & Weekly Routine change saves to Cloud automatically.'
+              : 'Sign in once to auto-save your workouts & boxing routines across all devices.'}
+          </p>
         </div>
-        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500">
-          {user ? 'Connected' : configured ? 'Ready' : 'Local-First'}
-        </span>
+        <a
+          href="/privacy.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-xs font-bold text-sky-500 inline-flex items-center gap-1"
+        >
+          <ShieldCheck className="w-3.5 h-3.5" /> Privacy Policy
+        </a>
       </div>
 
       {!configured ? (
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          Your workouts are saved privately on this device. Add <code>VITE_SUPABASE_URL</code> &amp;{' '}
-          <code>VITE_SUPABASE_ANON_KEY</code> in your deployment settings to enable cross-device Supabase Cloud Sync.
+        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+          Running in <strong>Local-First Mode</strong>. Add Cloud Sync keys to sync across devices.
         </p>
       ) : user ? (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            <span>
+          <div className="sculpted-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-semibold">
               Signed in as <strong>{user.email}</strong>
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-extrabold">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Auto-Sync Active
             </span>
-            {entitlement?.enforced && (
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
-                {entitlement.accessTier === 'admin'
-                  ? 'Admin · Full Access'
-                  : entitlement.accessTier === 'vip'
-                    ? 'VIP · Full Access'
-                    : entitlement.isPro
-                      ? 'Pro · Unlimited'
-                      : `Free (${entitlement.pullsUsed}/${entitlement.freeLimit} pulls)`}
-              </span>
-            )}
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy}
-              onClick={() => void handlePush()}
+              onClick={handlePush}
               className="btn-steel-shimmer px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <CloudUpload className="w-4 h-4" />
-              Sync Up to Cloud
+              <CloudUpload className="w-4 h-4" /> Save Now to Cloud
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => void handlePull()}
+              onClick={handlePull}
               className="btn-platinum px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <CloudDownload className="w-4 h-4" />
-              Restore From Cloud
+              <CloudDownload className="w-4 h-4" /> Pull From Cloud
             </button>
             <button
               type="button"
+              disabled={busy}
               onClick={() => void signOutCloud().then(() => setUser(null))}
               className="btn-platinum px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
-              Sign Out
+              <LogOut className="w-4 h-4" /> Sign Out
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleDeleteAll}
+              className="btn-platinum px-4 py-2.5 rounded-2xl text-xs font-bold text-rose-500 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" /> Delete Account &amp; Data
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex gap-2 text-xs font-bold">
+        <div className="space-y-4">
+          <div className="inline-flex rounded-2xl p-1 bg-sky-500/10 gap-1">
             <button
               type="button"
-              onClick={() => setAuthMode('password')}
-              className={`px-3 py-1.5 rounded-xl cursor-pointer ${authMode === 'password' ? 'btn-steel-shimmer' : 'btn-platinum'}`}
+              onClick={() => {
+                setAuthMode('signin');
+                setErrorMsg('');
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                authMode === 'signin' ? 'btn-steel-shimmer' : 'opacity-75 hover:opacity-100'
+              }`}
             >
-              Email &amp; Password
+              Sign In (Existing Account)
             </button>
             <button
               type="button"
-              onClick={() => setAuthMode('magic')}
-              className={`px-3 py-1.5 rounded-xl cursor-pointer ${authMode === 'magic' ? 'btn-steel-shimmer' : 'btn-platinum'}`}
+              onClick={() => {
+                setAuthMode('signup');
+                setErrorMsg('');
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                authMode === 'signup' ? 'btn-steel-shimmer' : 'opacity-75 hover:opacity-100'
+              }`}
             >
-              1-Tap Magic Link
+              Create Free Account
             </button>
           </div>
-          {authMode === 'password' ? (
-            <form onSubmit={handlePasswordSignIn} className="space-y-2.5">
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email address..."
-                  className="flex-1 px-4 py-2.5 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
-                  style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password (6+ chars)..."
-                  className="flex-1 px-4 py-2.5 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
-                  style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={busy} className="btn-steel-shimmer px-5 py-2.5 rounded-2xl text-sm font-bold cursor-pointer">
-                  Sign In
-                </button>
-                <button type="button" disabled={busy} onClick={() => void handlePasswordSignUp()} className="btn-platinum px-5 py-2.5 rounded-2xl text-sm font-bold cursor-pointer">
-                  Create Account
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={handleMagicLink} className="flex flex-col sm:flex-row gap-2.5">
+
+          <form onSubmit={handleSubmitPassword} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
                 type="email"
-                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter email for 1-tap cloud sync..."
-                className="flex-1 px-4 py-2.5 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
+                placeholder="Your email"
+                className="px-3.5 py-3 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
                 style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
               />
-              <button type="submit" disabled={busy} className="btn-steel-shimmer px-5 py-2.5 rounded-2xl text-sm font-bold cursor-pointer">
-                Send Sign-In Link
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={authMode === 'signup' ? 'Create a password (6+ chars)' : 'Your password'}
+                className="px-3.5 py-3 rounded-2xl border text-sm outline-none focus:ring-2 focus:ring-sky-500"
+                style={{ background: 'var(--input-bg)', borderColor: 'var(--border-subtle)' }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-steel-shimmer px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-60"
+              >
+                {authMode === 'signup' ? 'Create Account & Sync My Workouts' : 'Sign In & Auto-Sync'}
               </button>
-            </form>
-          )}
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleMagicLink}
+                className="btn-platinum px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <Mail className="w-3.5 h-3.5 text-sky-500" />
+                Or Email Me a 1-Tap Magic Link
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
-      {message && <p className="text-xs font-semibold text-emerald-500">{message}</p>}
-
-      <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
-        <button
-          type="button"
-          onClick={() => setShowLegal((v) => !v)}
-          className="text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          style={{ color: 'var(--accent-primary)' }}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          {showLegal ? 'Hide Privacy & Terms' : 'Privacy Policy & Terms'}
-        </button>
-
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleDeleteAll()}
-          className="text-xs font-bold text-rose-500 inline-flex items-center gap-1.5 cursor-pointer hover:underline"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          Delete Account &amp; Clear Data
-        </button>
-      </div>
-
-      {showLegal && (
-        <div className="rounded-2xl p-3.5 text-xs space-y-1.5" style={{ background: 'var(--input-bg)', color: 'var(--text-secondary)' }}>
-          <p><strong>Privacy Policy:</strong> MoveDeck stores your workouts locally on your device by default. If you opt into Cloud Sync, your email and workout library are stored privately in Supabase protected by Row-Level Security and never sold to third parties.</p>
-          <p><strong>Terms of Use:</strong> Saved links always credit and point back to original creators. Consult a physician before beginning any exercise program. You may export or permanently delete all of your data at any time using the button above.</p>
-        </div>
-      )}
+      {errorMsg && <p className="text-xs font-bold text-rose-500">{errorMsg}</p>}
+      {status && <p className="text-xs font-bold text-emerald-500">{status}</p>}
     </section>
   );
 }

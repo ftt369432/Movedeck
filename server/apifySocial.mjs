@@ -174,6 +174,9 @@ export async function checkApifySocialRun(runId) {
   );
   const creatorAvatarUrl = pickFirstString(
     item.authorMeta?.avatar,
+    item.authorMeta?.avatarThumb,
+    item.authorMeta?.avatarMedium,
+    item.authorMeta?.avatarLarger,
     item.ownerProfilePicUrl,
     item.channelAvatarUrl,
     item.user?.profilePicUrl,

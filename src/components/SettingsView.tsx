@@ -117,6 +117,9 @@ export function SettingsView() {
         )}
       </section>
 
+      {/* Cloud Sync & Account — Right at Top of Settings */}
+      <CloudAccountCard />
+
       {/* Display & Palettes */}
       <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-4">
@@ -202,8 +205,6 @@ export function SettingsView() {
           Add FormVault to your phone Home Screen, then tap <strong>Share &rarr; FormVault</strong> on any workout video or post. FormVault extracts the photos, moves, and reps, auto-sorts the category, and lets you assign it to any day in your Weekly Routine Planner.
         </p>
       </section>
-
-      <CloudAccountCard />
 
       {/* Companion Suite Cross-Promotion */}
       <section className="sculpted-tray rounded-3xl p-5 sm:p-6 space-y-3">
