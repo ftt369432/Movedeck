@@ -3,6 +3,11 @@ import type { ColorPalette, ScheduledSession, Workout } from '../types/workout';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const MASTER_ADMIN_EMAILS = ['apexcg25@gmail.com', 'pinnacleconsulting432@gmail.com'];
+
+export function isMasterAdminEmail(email?: string | null): boolean {
+  return Boolean(email && MASTER_ADMIN_EMAILS.includes(email.trim().toLowerCase()));
+}
 
 let client: SupabaseClient | null = null;
 
@@ -83,6 +88,35 @@ export async function sendMagicLink(email: string): Promise<void> {
     email: email.trim(),
     options: { emailRedirectTo: window.location.origin },
   });
+  if (error) throw error;
+}
+
+export async function verifyEmailOtp(email: string, token: string): Promise<User | null> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Cloud sync is not configured yet.');
+  const cleanEmail = email.trim();
+  const cleanToken = token.trim().replace(/\s+/g, '');
+  let res = await sb.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'email' });
+  if (res.error) {
+    res = await sb.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'signup' });
+  }
+  if (res.error) throw res.error;
+  return res.data.user ?? null;
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Cloud sync is not configured yet.');
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: window.location.origin,
+  });
+  if (error) throw error;
+}
+
+export async function updateUserPassword(newPassword: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (!sb) throw new Error('Cloud sync is not configured yet.');
+  const { error } = await sb.auth.updateUser({ password: newPassword });
   if (error) throw error;
 }
 

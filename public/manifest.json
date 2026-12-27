@@ -1,6 +1,6 @@
 {
-  "name": "MoveDeck — Workout Puller & Calendar",
-  "short_name": "MoveDeck",
+  "name": "FormVault — Workouts, Boxing Rounds & Weekly Routine",
+  "short_name": "FormVault",
   "description": "Clip workouts from Instagram, TikTok, YouTube, Facebook, or websites and schedule them directly to your phone calendar.",
   "start_url": "/",
   "display": "standalone",

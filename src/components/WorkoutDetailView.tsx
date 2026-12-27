@@ -54,11 +54,11 @@ export function WorkoutDetailView({ workout, onBack }: WorkoutDetailViewProps) {
 
   const handlePolishWithAi = async () => {
     const sourceText = [workout.title, workout.description].filter(Boolean).join('\n\n');
-    if (!sourceText.trim()) return;
+    if (!sourceText.trim() && !(workout.photos && workout.photos.length)) return;
     setPolishing(true);
     setPolishMsg('');
     try {
-      const result = await polishWorkoutWithServerAi(sourceText);
+      const result = await polishWorkoutWithServerAi(sourceText, workout.photos || []);
       if (result) {
         const nextTitle = result.title || workout.title;
         const nextDesc = result.summary || workout.description;

@@ -23,7 +23,7 @@ export default async (req) => {
 
   try {
     const body = await req.json();
-    const data = await parseWorkoutCaptionWithGemini(body?.text || '');
+    const data = await parseWorkoutCaptionWithGemini(body?.text || '', body?.videoUrl || '', body?.photos || []);
     return new Response(JSON.stringify({ ok: true, data }), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' },

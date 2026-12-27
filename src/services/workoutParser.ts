@@ -133,12 +133,12 @@ export interface PolishedWorkoutResult {
  * Calls our secure server-side /api/parse-caption endpoint (uses server GEMINI_API_KEY — never exposed to browser),
  * returning full top-to-bottom structured fields (title, summary, durationMin, exercises).
  */
-export async function polishWorkoutWithServerAi(rawText: string): Promise<PolishedWorkoutResult | null> {
+export async function polishWorkoutWithServerAi(rawText: string, photos: string[] = []): Promise<PolishedWorkoutResult | null> {
   try {
     const res = await fetch(apiUrl('/api/parse-caption'), {
       method: 'POST',
       headers: await authJsonHeaders(),
-      body: JSON.stringify({ text: rawText }),
+      body: JSON.stringify({ text: rawText, photos }),
     });
     if (res.ok) {
       const json = await res.json();

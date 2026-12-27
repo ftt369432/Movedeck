@@ -460,7 +460,11 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
   const status = await checkApifySocialRun(runId);
   if (!status.done) return { done: false };
   const apifyData = status.item;
-  const result = { ...baseResult };
+  const result = {
+    ...baseResult,
+    photos: Array.isArray(baseResult?.photos) ? baseResult.photos : [],
+    exercises: Array.isArray(baseResult?.exercises) ? baseResult.exercises : [],
+  };
   if (apifyData) {
     result.creator = apifyData.creator || result.creator;
     result.creatorAvatarUrl = apifyData.creatorAvatarUrl || result.creatorAvatarUrl || '';
@@ -469,20 +473,24 @@ export async function finalizeWorkoutApifyRun(runId, baseResult) {
       result.imageUrl = result.photos[0] || result.imageUrl;
     }
     if (apifyData.title) result.title = apifyData.title;
-    if (apifyData.caption || apifyData.videoUrl) {
+    if (apifyData.caption || apifyData.videoUrl || (result.photos && result.photos.length > 0)) {
       result.description = (apifyData.caption || '').slice(0, 4000);
       result.extractionMethod = 'apify-social';
       try {
         const videoForAi = apifyData.hasTranscript ? '' : apifyData.videoUrl || '';
-        const aiParsed = await parseWorkoutCaptionWithGemini(apifyData.caption || '', videoForAi);
+        const aiParsed = await parseWorkoutCaptionWithGemini(
+          apifyData.caption || '',
+          videoForAi,
+          result.photos || []
+        );
         if (aiParsed.usedAi) {
           if (aiParsed.title) result.title = aiParsed.title;
           if (aiParsed.summary) result.description = aiParsed.summary;
           if (aiParsed.durationMin) result.durationMin = aiParsed.durationMin;
-          if (aiParsed.exercises.length > 0) {
+          if (Array.isArray(aiParsed.exercises) && aiParsed.exercises.length > 0) {
             result.exercises = aiParsed.exercises.map((ex, idx) => ({
               ...ex,
-              photoUrl: result.photos[idx + 1] || '',
+              photoUrl: result.photos[idx] || '',
             }));
           }
         }

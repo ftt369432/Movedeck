@@ -13,7 +13,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useWorkoutStore } from './store/useWorkoutStore';
-import { fetchServerEntitlement, getCurrentUser, getSupabaseClient, pushVaultToCloud } from './services/supabaseSync';
+import { fetchServerEntitlement, getCurrentUser, getSupabaseClient, isMasterAdminEmail, pullVaultFromCloud, pushVaultToCloud } from './services/supabaseSync';
 import { WORKOUT_CATEGORIES } from './services/workoutCategorizer';
 import { PLATFORM_LABELS } from './services/workoutParser';
 import type { ActiveTab, SocialPlatform, WorkoutCategory } from './types/workout';
@@ -67,6 +67,11 @@ export function App() {
         setAccountLabel('Sign In');
         return;
       }
+      if (isMasterAdminEmail(user.email)) {
+        setProStatus(true);
+        setAccountLabel('Admin');
+        return;
+      }
       const ent = await fetchServerEntitlement('/api/entitlement');
       if (ent?.enforced) {
         setProStatus(ent.isPro);
@@ -80,7 +85,18 @@ export function App() {
     };
     void syncAccount();
     const sb = getSupabaseClient();
-    const sub = sb?.auth.onAuthStateChange(() => {
+    const sub = sb?.auth.onAuthStateChange((ev, session) => {
+      if (ev === 'PASSWORD_RECOVERY') {
+        setActiveTab('settings');
+      }
+      if (ev === 'SIGNED_IN' && session?.user) {
+        void pullVaultFromCloud().then((data) => {
+          if (data && data.workouts.length > 0 && useWorkoutStore.getState().workouts.length <= 2) {
+            useWorkoutStore.getState().importBackup(data.workouts, data.schedule);
+            if (data.palette) useWorkoutStore.getState().setPalette(data.palette);
+          }
+        }).catch(() => {});
+      }
       void syncAccount();
     });
     return () => {

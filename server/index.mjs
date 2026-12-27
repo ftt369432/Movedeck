@@ -126,7 +126,7 @@ const server = http.createServer(async (req, res) => {
   if (reqUrl.pathname === '/api/parse-caption' && req.method === 'POST') {
     try {
       const body = await readJsonBody(req);
-      const data = await parseWorkoutCaptionWithGemini(body.text || '');
+      const data = await parseWorkoutCaptionWithGemini(body.text || '', body.videoUrl || '', body.photos || []);
       sendJson(res, 200, { ok: true, data });
     } catch (err) {
       sendJson(res, 502, { ok: false, error: err instanceof Error ? err.message : 'AI parse failed' });
