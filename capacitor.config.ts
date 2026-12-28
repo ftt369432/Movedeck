@@ -1,6 +1,6 @@
 const config = {
   appId: 'com.movedeck.app',
-  appName: 'MoveDeck',
+  appName: 'FormVault',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

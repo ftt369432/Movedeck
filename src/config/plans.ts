@@ -1,5 +1,5 @@
 export const PLAN_CONFIG = {
-  appName: 'MoveDeck',
+  appName: 'FormVault',
   freeWorkoutLimit: 10,
   monthlyPrice: '$4.99/mo',
   yearlyPrice: '$29.99/yr',

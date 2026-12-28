@@ -194,9 +194,9 @@ export function App() {
             }}
             className="flex items-center gap-2.5 cursor-pointer"
           >
-            <img src="/icon.svg" alt="MoveDeck" className="w-9 h-9 rounded-xl shadow-md" />
+            <img src="/icon.svg" alt="FormVault" className="w-9 h-9 rounded-xl shadow-md" />
             <div className="text-left">
-              <div className="font-extrabold text-lg leading-none tracking-tight">MoveDeck</div>
+              <div className="font-extrabold text-lg leading-none tracking-tight">FormVault</div>
               <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Workout Puller &amp; Routine Planner
               </div>

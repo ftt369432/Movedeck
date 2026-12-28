@@ -126,7 +126,7 @@ export async function verifyRequestEntitlement(req, { consumePull = false } = {}
       ok: false,
       status: 401,
       code: 'AUTH_REQUIRED',
-      error: 'Please sign in to your MoveDeck account to continue.',
+      error: 'Please sign in to your FormVault account to continue.',
     };
   }
 
@@ -159,7 +159,7 @@ export async function verifyRequestEntitlement(req, { consumePull = false } = {}
         ok: false,
         status: 402,
         code: 'PAYWALL_REQUIRED',
-        error: `Free limit reached (${DEFAULT_FREE_LIMIT}/${DEFAULT_FREE_LIMIT} pulls). Upgrade to MoveDeck Pro for unlimited pulls.`,
+        error: `Free limit reached (${DEFAULT_FREE_LIMIT}/${DEFAULT_FREE_LIMIT} pulls). Upgrade to FormVault Pro for unlimited pulls.`,
         isPro: false,
         accessTier: 'free',
         pullsUsed,
