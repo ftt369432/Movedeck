@@ -58,7 +58,7 @@ export function App() {
   const [passwordRecoveryPending, setPasswordRecoveryPending] = useState<boolean>(() => {
     const h = window.location.hash || '';
     const q = window.location.search || '';
-    return h.includes('type=recovery') || q.includes('type=recovery');
+    return h.includes('type=recovery') || q.includes('type=recovery') || q.includes('reset=1');
   });
 
   useEffect(() => {

@@ -108,7 +108,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
   const sb = getSupabaseClient();
   if (!sb) throw new Error('Cloud sync is not configured yet.');
   const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: window.location.origin,
+    redirectTo: `${window.location.origin}/?reset=1`,
   });
   if (error) throw error;
 }

@@ -181,7 +181,11 @@ export function CloudAccountCard({ forcePasswordReset, onPasswordResetComplete }
       await updateUserPassword(newPassword.trim());
       setNewPassword('');
       setShowNewPassword(false);
-      if (window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery')) {
+      if (
+        window.location.hash.includes('type=recovery') ||
+        window.location.search.includes('type=recovery') ||
+        window.location.search.includes('reset=1')
+      ) {
         window.history.replaceState({}, '', window.location.pathname);
       }
       onPasswordResetComplete?.();
@@ -200,7 +204,13 @@ export function CloudAccountCard({ forcePasswordReset, onPasswordResetComplete }
       await pushVaultToCloud({ workouts, schedule, palette, isPro });
       setStatus(`Saved ${workouts.length} workouts & ${schedule.length} routine slots to Cloud!`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Cloud sync failed.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message?: unknown }).message || 'Cloud sync failed.')
+            : 'Cloud sync failed.';
+      setErrorMsg(msg);
     } finally {
       setBusy(false);
     }
