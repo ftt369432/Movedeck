@@ -54,64 +54,110 @@ export function App() {
   const [creatorFilter, setCreatorFilter] = useState<string>('ALL');
   const [accountLabel, setAccountLabel] = useState<string>('Sign In');
   const [signedInUserId, setSignedInUserId] = useState<string | null>(null);
+  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
+  const [passwordRecoveryPending, setPasswordRecoveryPending] = useState<boolean>(() => {
+    const h = window.location.hash || '';
+    const q = window.location.search || '';
+    return h.includes('type=recovery') || q.includes('type=recovery');
+  });
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [activeTab, selectedWorkoutId]);
 
   useEffect(() => {
+    const mergeAndHydrateCloud = async (userId: string) => {
+      try {
+        const data = await pullVaultFromCloud();
+        if (data && data.workouts.length > 0) {
+          const state = useWorkoutStore.getState();
+          const localCustom = state.workouts.filter((w) => !w.id.startsWith('wo-sample-'));
+          const localSampleIds = new Set(state.workouts.filter((w) => w.id.startsWith('wo-sample-')).map((w) => w.id));
+          if (localCustom.length === 0) {
+            state.importBackup(data.workouts, data.schedule);
+          } else {
+            const byId = new Map(data.workouts.map((w) => [w.id, w]));
+            for (const lw of localCustom) {
+              if (!byId.has(lw.id)) byId.set(lw.id, lw);
+            }
+            const mergedWorkouts = Array.from(byId.values());
+            const mergedScheduleById = new Map(data.schedule.map((s) => [s.id, s]));
+            for (const ls of state.schedule) {
+              if (!localSampleIds.has(ls.workoutId) && !mergedScheduleById.has(ls.id)) {
+                mergedScheduleById.set(ls.id, ls);
+              }
+            }
+            state.importBackup(mergedWorkouts, Array.from(mergedScheduleById.values()));
+          }
+          if (data.palette) state.setPalette(data.palette);
+        }
+      } catch (err) {
+        console.warn('[FormVault] Initial cloud pull failed:', err);
+      } finally {
+        setHydratedUserId(userId);
+      }
+    };
+
     const syncAccount = async () => {
       const user = await getCurrentUser();
       setSignedInUserId(user?.id ?? null);
       if (!user) {
+        setHydratedUserId(null);
         setAccountLabel('Sign In');
         return;
       }
       if (isMasterAdminEmail(user.email)) {
         setProStatus(true);
         setAccountLabel('Admin');
-        return;
-      }
-      const ent = await fetchServerEntitlement('/api/entitlement');
-      if (ent?.enforced) {
-        setProStatus(ent.isPro);
-        if (ent.accessTier === 'admin') setAccountLabel('Admin');
-        else if (ent.accessTier === 'vip') setAccountLabel('VIP');
-        else if (ent.isPro) setAccountLabel('Pro');
-        else setAccountLabel(user.email?.split('@')[0] || 'Account');
       } else {
-        setAccountLabel(user.email?.split('@')[0] || 'Account');
+        const ent = await fetchServerEntitlement('/api/entitlement');
+        if (ent?.enforced) {
+          setProStatus(ent.isPro);
+          if (ent.accessTier === 'admin') setAccountLabel('Admin');
+          else if (ent.accessTier === 'vip') setAccountLabel('VIP');
+          else if (ent.isPro) setAccountLabel('Pro');
+          else setAccountLabel(user.email?.split('@')[0] || 'Account');
+        } else {
+          setAccountLabel(user.email?.split('@')[0] || 'Account');
+        }
       }
+      await mergeAndHydrateCloud(user.id);
     };
+    if (passwordRecoveryPending) {
+      setActiveTab('settings');
+    }
     void syncAccount();
     const sb = getSupabaseClient();
     const sub = sb?.auth.onAuthStateChange((ev, session) => {
       if (ev === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryPending(true);
         setActiveTab('settings');
       }
       if (ev === 'SIGNED_IN' && session?.user) {
-        void pullVaultFromCloud().then((data) => {
-          if (data && data.workouts.length > 0 && useWorkoutStore.getState().workouts.length <= 2) {
-            useWorkoutStore.getState().importBackup(data.workouts, data.schedule);
-            if (data.palette) useWorkoutStore.getState().setPalette(data.palette);
-          }
-        }).catch(() => {});
+        setSignedInUserId(session.user.id);
+        void mergeAndHydrateCloud(session.user.id);
+      }
+      if (ev === 'SIGNED_OUT') {
+        setSignedInUserId(null);
+        setHydratedUserId(null);
       }
       void syncAccount();
     });
     return () => {
       sub?.data.subscription.unsubscribe();
     };
-  }, [setProStatus]);
+  }, [setProStatus, setActiveTab, passwordRecoveryPending]);
 
-  // Automatic debounced Cloud Sync whenever signed in
+  // Automatic debounced Cloud Sync whenever signed in AND after initial cloud pull completes
   useEffect(() => {
-    if (!signedInUserId) return;
+    if (!signedInUserId || hydratedUserId !== signedInUserId) return;
     const timer = window.setTimeout(() => {
-      void pushVaultToCloud({ workouts, schedule, palette, isPro }).catch(() => {});
+      void pushVaultToCloud({ workouts, schedule, palette, isPro }).catch((err) => {
+        console.warn('[FormVault] Auto-sync push failed:', err);
+      });
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [signedInUserId, workouts, schedule, palette, isPro]);
+  }, [signedInUserId, hydratedUserId, workouts, schedule, palette, isPro]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -276,7 +322,10 @@ export function App() {
         ) : activeTab === 'calendar' ? (
           <WeeklyCalendarView />
         ) : activeTab === 'settings' ? (
-          <SettingsView />
+          <SettingsView
+            forcePasswordReset={passwordRecoveryPending}
+            onPasswordResetComplete={() => setPasswordRecoveryPending(false)}
+          />
         ) : (
           <div className="space-y-6">
             <section className="sculpted-tray rounded-3xl p-5 sm:p-7">

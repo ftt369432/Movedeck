@@ -18,7 +18,12 @@ import {
 } from '../services/supabaseSync';
 import { useWorkoutStore } from '../store/useWorkoutStore';
 
-export function CloudAccountCard() {
+interface CloudAccountCardProps {
+  forcePasswordReset?: boolean;
+  onPasswordResetComplete?: () => void;
+}
+
+export function CloudAccountCard({ forcePasswordReset, onPasswordResetComplete }: CloudAccountCardProps = {}) {
   const { workouts, schedule, palette, isPro, importBackup, setPalette, setProStatus } = useWorkoutStore();
   const [user, setUser] = useState<User | null>(null);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
@@ -27,12 +32,19 @@ export function CloudAccountCard() {
   const [status, setStatus] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(Boolean(forcePasswordReset));
   const [newPassword, setNewPassword] = useState('');
   const [showOtpBox, setShowOtpBox] = useState(false);
   const [otpCode, setOtpCode] = useState('');
 
   const configured = isSupabaseConfigured();
+
+  useEffect(() => {
+    if (forcePasswordReset) {
+      setShowNewPassword(true);
+      setStatus('Recovery link verified! Enter your new password below and click Save New Password.');
+    }
+  }, [forcePasswordReset]);
 
   useEffect(() => {
     void getCurrentUser().then(setUser);
@@ -122,8 +134,16 @@ export function CloudAccountCard() {
       setUser(u);
       setOtpCode('');
       setShowOtpBox(false);
-      await pushVaultToCloud({ workouts, schedule, palette, isPro });
-      setStatus('Signed in right inside the app! Your workouts are now auto-syncing.');
+      const cloud = await pullVaultFromCloud().catch(() => null);
+      if (cloud && cloud.workouts.length > 0) {
+        importBackup(cloud.workouts, cloud.schedule);
+        if (cloud.palette) setPalette(cloud.palette);
+        if (typeof cloud.isPro === 'boolean') setProStatus(cloud.isPro);
+        setStatus(`Signed in! Loaded ${cloud.workouts.length} workouts from your Cloud account.`);
+      } else {
+        await pushVaultToCloud({ workouts, schedule, palette, isPro });
+        setStatus('Signed in right inside the app! Your workouts are now auto-syncing.');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Invalid or expired code. Tap Send Email Code again.');
     } finally {
@@ -161,6 +181,10 @@ export function CloudAccountCard() {
       await updateUserPassword(newPassword.trim());
       setNewPassword('');
       setShowNewPassword(false);
+      if (window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery')) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+      onPasswordResetComplete?.();
       setStatus('Password updated! You can sign in with your new password anytime.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Could not update password.');
