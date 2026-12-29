@@ -5,8 +5,8 @@ export const PLAN_CONFIG = {
   yearlyPrice: '$29.99/yr',
   yearlySavingsBadge: 'Save 50%',
   // Drop your live Stripe Payment Link or Airship / StoreKit checkout URL here when publishing:
-  stripeMonthlyUrl: '',
-  stripeYearlyUrl: '',
+  stripeMonthlyUrl: 'https://buy.stripe.com/aFacN65yGbtD88xgb52wU02',
+  stripeYearlyUrl: 'https://buy.stripe.com/9B614o1iqapz1K96Av2wU03',
   proPerks: [
     'Unlimited saved workouts from Instagram, TikTok, YouTube & websites',
     'Multi-photo extraction & unlimited custom form-photo galleries',
